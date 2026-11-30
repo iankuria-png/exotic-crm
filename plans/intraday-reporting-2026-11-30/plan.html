@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exact-time revenue comparisons in CRM Reports — plan</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+--bg:#0a0a0b;--bg2:#101013;--card:#131317;--card2:#17171c;--line:#26262e;
+--line2:#33333d;--ink:#ededf2;--mut:#9a9aa8;--mut2:#6e6e7d;--acc:#7c5cff;
+--acc2:#a48bff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--info:#58a6ff;
+--r:10px;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+--wf-paper:#0d0d10;--wf-card:#17171c;--wf-ink:#ededf2;--wf-muted:#8b8b99;
+--wf-line:#2c2c36;--wf-accent:#7c5cff;--wf-accent-soft:#241d47;
+--wf-warn:#d29922;--wf-ok:#3fb950;--wf-radius:8px;
+}
+@media(prefers-color-scheme:light){:root{
+--bg:#fbfbfd;--bg2:#fff;--card:#fff;--card2:#f7f7fa;--line:#e3e3ea;
+--line2:#d0d0da;--ink:#16161c;--mut:#5c5c6b;--mut2:#8a8a99;--acc:#6247d6;
+--acc2:#7c5cff;--wf-paper:#fff;--wf-card:#f7f7fa;--wf-ink:#16161c;
+--wf-muted:#5c5c6b;--wf-line:#e3e3ea;--wf-accent:#6247d6;--wf-accent-soft:#efecff;
+}}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.shell{display:grid;grid-template-columns:minmax(0,1fr);max-width:1180px;margin:0 auto;padding:0 28px 120px}
+@media(min-width:1080px){.shell{grid-template-columns:232px minmax(0,1fr);gap:56px;padding-left:32px}}
+nav.toc{display:none}
+@media(min-width:1080px){nav.toc{display:block;position:sticky;top:0;align-self:start;
+max-height:100vh;overflow:auto;padding:96px 0 40px;font-size:13px}}
+nav.toc a{display:block;color:var(--mut);text-decoration:none;padding:5px 10px;
+border-left:2px solid transparent;border-radius:0 4px 4px 0}
+nav.toc a:hover{color:var(--ink);background:var(--card);border-left-color:var(--acc)}
+nav.toc a.l3{padding-left:22px;font-size:12.5px;color:var(--mut2)}
+header.hero{padding:72px 0 32px;border-bottom:1px solid var(--line);margin-bottom:40px}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+color:var(--acc2);margin-bottom:18px}
+h1{font-size:clamp(30px,4.2vw,44px);line-height:1.12;letter-spacing:-.025em;margin:0 0 18px;font-weight:660}
+.obj{font-size:18px;color:var(--mut);max-width:70ch;margin:0 0 26px;line-height:1.6}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 12px/1 var(--sans);color:var(--mut);background:var(--card);
+border:1px solid var(--line);border-radius:999px;padding:7px 13px}
+.chip b{color:var(--ink);font-weight:600}
+main h2{font-size:24px;letter-spacing:-.02em;margin:56px 0 14px;padding-top:10px;font-weight:640}
+main h3{font-size:17px;margin:34px 0 10px;font-weight:620;letter-spacing:-.01em}
+main h4{font-size:15px;margin:0 0 8px;font-weight:620}
+main p{margin:0 0 14px;max-width:76ch}
+main ul,main ol{margin:0 0 16px;padding-left:22px;max-width:76ch}
+main li{margin:5px 0}
+a{color:var(--acc2)}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+blockquote{margin:0 0 16px;padding:2px 0 2px 18px;border-left:3px solid var(--line2);color:var(--mut)}
+code{font-family:var(--mono);font-size:.875em;background:var(--card2);
+border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+pre.code{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);
+padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+pre.code code{background:none;border:0;padding:0;font-size:12.75px;line-height:1.6}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg2)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font:600 11px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+.blk{margin:30px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.bh{font:600 11.5px/1 var(--mono);letter-spacing:.11em;text-transform:uppercase;
+color:var(--mut);padding:14px 18px;border-bottom:1px solid var(--line);background:var(--card2)}
+.bh code{background:none;border:0;padding:0;text-transform:none;letter-spacing:0;
+font-size:12.5px;color:var(--ink)}
+.bb{padding:18px}
+.bb>.tw,.bb>*:last-child{margin-bottom:0}
+.cap{color:var(--mut2);font-size:13px;margin:10px 0 0!important}
+.tag{font:500 10.5px/1 var(--mono);color:var(--mut2);border:1px solid var(--line);
+border-radius:4px;padding:3px 6px;text-transform:uppercase;letter-spacing:.07em}
+.pill{display:inline-block;font:600 10.5px/1 var(--mono);border-radius:999px;
+padding:4px 9px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.p-ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.p-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.p-mut{color:var(--mut);background:var(--card2)}
+.callout{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;
+margin:22px 0;padding:15px 17px;border:1px solid var(--line);border-left-width:3px;
+border-radius:var(--r);background:var(--card)}
+.callout .ct{font:600 10.5px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.callout .cb>*:last-child{margin-bottom:0}
+.t-note{border-left-color:var(--info)} .t-note .ct{color:var(--info)}
+.t-decision{border-left-color:var(--acc)} .t-decision .ct{color:var(--acc2)}
+.t-risk{border-left-color:var(--bad)} .t-risk .ct{color:var(--bad)}
+.t-warn{border-left-color:var(--warn)} .t-warn .ct{color:var(--warn)}
+.t-ok{border-left-color:var(--ok)} .t-ok .ct{color:var(--ok)}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+li.step{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:16px 0;
+border-bottom:1px solid var(--line)}
+li.step:first-child{padding-top:0} li.step:last-child{border-bottom:0;padding-bottom:0}
+.sn{width:28px;height:28px;border-radius:8px;background:var(--wf-accent-soft);
+color:var(--acc2);font:600 12.5px/28px var(--mono);text-align:center}
+.sc h4{margin:3px 0 8px}
+.sm{display:grid;grid-template-columns:64px 1fr;gap:10px;font-size:13px;margin-top:5px}
+.sm .k{font:600 10.5px/1.7 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut2)}
+.sm .v{color:var(--mut)}
+.ty{font:500 12px/1 var(--mono);color:var(--acc2)}
+.rels{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.rel{font:500 11.5px/1 var(--mono);color:var(--mut);background:var(--card2);
+border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.ep-h{display:flex;align-items:center;gap:11px;margin-bottom:12px;flex-wrap:wrap}
+.verb{font:700 11px/1 var(--mono);letter-spacing:.08em;padding:6px 9px;border-radius:6px;color:#0a0a0b}
+.v-GET{background:var(--info)} .v-POST{background:var(--ok)}
+.v-PUT,.v-PATCH{background:var(--warn)} .v-DELETE{background:var(--bad)}
+.v-HEAD,.v-OPTIONS{background:var(--mut)}
+.path{font-size:13.5px;background:none;border:0;padding:0}
+.sub{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);margin:14px 0 7px}
+table.ac{font-family:var(--mono);font-size:12.5px}
+table.ac td{padding:2px 10px;border:0;vertical-align:top}
+.ln{color:var(--mut2);text-align:right;user-select:none;width:1%;padding-right:14px!important}
+.cd code{background:none;border:0;padding:0;white-space:pre}
+.cl.hl{background:var(--wf-accent-soft)}
+.cl.hl .ln{color:var(--acc2)}
+.nt{font-family:var(--sans);color:var(--mut);font-size:12.5px;width:34%}
+.an b{color:var(--ink)}
+.diff{display:grid;grid-template-columns:1fr;gap:1px;background:var(--line);
+border-radius:var(--r);overflow:hidden;font-family:var(--mono);font-size:12.5px}
+@media(min-width:760px){.diff{grid-template-columns:1fr 1fr}}
+.dcol{background:var(--bg2);padding-bottom:10px}
+.dh{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);padding:11px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.dl{padding:1px 14px;white-space:pre-wrap;word-break:break-word}
+.d-del{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.d-add{background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.dg{padding:6px 2px;overflow-x:auto}
+.dg svg{max-width:100%;height:auto}
+.wfw{display:flex;justify-content:center}
+.wf{background:var(--wf-paper);border:1px solid var(--wf-line);border-radius:12px;
+overflow:hidden;width:100%}
+.wf.s-desktop{max-width:100%} .wf.s-tablet{max-width:720px}
+.wf.s-mobile{max-width:378px} .wf.s-panel{max-width:440px}
+.wfbar{display:flex;gap:6px;padding:10px 13px;border-bottom:1px solid var(--wf-line);
+background:var(--wf-card)}
+.wfbar i{width:9px;height:9px;border-radius:50%;background:var(--wf-line)}
+.wfb{padding:16px;color:var(--wf-ink);font-size:13.5px}
+.cmp{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:760px){.cmp{grid-template-columns:1fr 1fr}}
+.ccol{border:1px solid var(--line);border-radius:var(--r);padding:15px;background:var(--bg2)}
+.ch{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);margin-bottom:11px}
+.ccol>*:last-child{margin-bottom:0}
+ol.qs{list-style:none;margin:0;padding:0}
+li.q{padding:16px 0;border-bottom:1px solid var(--line)}
+li.q:first-child{padding-top:0} li.q:last-child{border-bottom:0;padding-bottom:0}
+.qh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.qn{font:700 11px/1 var(--mono);color:var(--acc2)}
+.qt{font-weight:600;flex:1;min-width:200px}
+ul.opts{list-style:none;margin:11px 0 0;padding:0}
+ul.opts li{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:start;
+padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin:0 0 7px;background:var(--bg2)}
+.box{width:14px;height:14px;border:1.5px solid var(--line2);border-radius:3px;margin-top:4px}
+.box.m{border-radius:3px} .ol{font-size:14px}
+.od{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.freeform{border:1px dashed var(--line2);border-radius:8px;padding:15px;
+color:var(--mut2);font-size:13px;margin-top:11px}
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);
+color:var(--mut2);font-size:12.5px}
+@media print{
+ nav.toc{display:none}.shell{grid-template-columns:1fr;max-width:none;padding:0}
+ .blk,.callout,.tw{break-inside:avoid}body{background:#fff;color:#000}
+}
+</style>
+</head><body>
+<div class="shell">
+<nav class="toc"><a class="l2" href="#decision-and-architecture">Decision and architecture</a><a class="l2" href="#definitions-and-constraints">Definitions and constraints</a><a class="l2" href="#audit-history">Audit history</a><a class="l2" href="#verification-and-rollback">Verification and rollback</a><a class="l2" href="#open-questions">Open questions</a></nav>
+<div>
+<header class="hero">
+<div class="eyebrow">Implementation plan</div>
+<h1>Exact-time revenue comparisons in CRM Reports</h1>
+<p class="obj">Let authorised staff compare equivalent EAT revenue windows with exact MCP financial definitions and market access intact.</p>
+<div class="meta"><span class="chip">Status <b>implementation authorised by Ian</b></span><span class="chip">Owner <b>Ian Kuria</b></span><span class="chip">Date <b>2026-11-30</b></span><span class="chip">Scope <b>additive Reports panel, read-only endpoint and exact-window presenter</b></span><span class="chip">Non-goals <b>no payment mutations or provider calls; no CEO dashboard redesign or replacement of daily report metrics; no production deployment or security-overlay changes</b></span></div>
+</header>
+<main><h2 id="decision-and-architecture">Decision and architecture</h2>
+<p>Reuse the actual <code>RevenueReportingService::report</code> snapshot and <code>RevenueReportingWindow</code> contract: inclusive start/exclusive end, EAT timestamps with explicit offsets, retained-history receipt ambiguity exclusion and cached-only USD FX plus original currencies. New CRM aggregation filters the already eligible rows, so the unfiltered financial totals match MCP exactly. Existing daily Reports remains untouched; a separate intraday panel makes its scope explicit.</p>
+<aside class="callout t-decision"><div class="ct">DECISION</div><div class="cb"><p>Ian explicitly requested implementation and a commit. This plan records the implementation contract under that existing authorization; no new approval loop or deployment is introduced.</p></div></aside>
+<section class="blk"><header class="bh">Reports — intraday comparison</header><div class="bb"><div class="wfw"><div class="wf s-desktop"><div class="wfbar"><i></i><i></i><i></i></div><div class="wfb"><div style='border:1px solid var(--wf-line);padding:16px'><div style='font-weight:600'>Intraday revenue</div><p style='color:var(--wf-muted)'>Africa/Nairobi · EAT · Start inclusive, end exclusive</p><div>From 30 Nov, 00:00 · To 30 Nov, 17:50 · Compare: 23 Nov, 16 Nov, 9 Nov</div><p>Country · Website · CS employee · Payment method · Revenue category</p><div style='border-top:1px solid var(--wf-line);padding-top:12px'>Window | New cash | Earned-service value | Successful transactions | Change</div><p>Country and employee breakdowns · Visitor unlocks separate from subscription revenue</p><div>Apply report · Export CSV</div></div></div></div></div></div></section>
+<section class="blk"><header class="bh">Implementation steps</header><div class="bb"><ol class="steps"><li class="step"><div class="sn">1</div><div class="sc"><h4>Reuse exact reporting with scoped filters</h4><div class="sm"><span class="k">Reuses</span><span class="v">RevenueReportingService report/_rows, existing MarketAuthorizationService and payment→deal assigned_to attribution used in ReportController</span></div><div class="sm"><span class="k">Adds</span><span class="v">IntradayRevenueReportService with bounded comparisons, country/site/employee/method/category filters and integer-cent aggregations</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Services/IntradayRevenueReportService.php</span></div><div class="sm"><span class="k">Verify</span><span class="v">same-window equality with MCP; midnight, missing FX, excluded receipts, all filters and market-denial fixtures</span></div></div></li><li class="step"><div class="sn">2</div><div class="sc"><h4>Expose a read-only CRM report</h4><div class="sm"><span class="k">Reuses</span><span class="v">existing authenticated CRM reports role group admin/sub_admin/sales/field_sales</span></div><div class="sm"><span class="k">Adds</span><span class="v">controller and GET /reports/intraday; validation and no-store response; no raw payment or customer identifiers</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Http/Controllers/CRM/IntradayRevenueReportController.php; routes/api.php</span></div><div class="sm"><span class="k">Verify</span><span class="v">request validation, staff market intersection and denied marketing/unauthenticated access</span></div></div></li><li class="step"><div class="sn">3</div><div class="sc"><h4>Add a usable report panel</h4><div class="sm"><span class="k">Reuses</span><span class="v">Reports page, existing api/useQuery/currency components and CRM surfaces</span></div><div class="sm"><span class="k">Adds</span><span class="v">independent EAT date-time form, up to four comparison start dates using identical elapsed duration/time-of-day, filters, explicit apply, comparison/country/employee tables and CSV</span></div><div class="sm"><span class="k">Files</span><span class="v">resources/js/components/reports/IntradayRevenueReport.jsx; resources/js/pages/Reports.jsx</span></div><div class="sm"><span class="k">Verify</span><span class="v">component fixture browser across desktop/mobile; errors/loading/empty/missing FX; filter requests, compare dates and CSV</span></div></div></li></ol></div></section>
+<section class="blk"><header class="bh">Endpoint</header><div class="bb"><div class="ep"><div class="ep-h"><span class="verb v-GET">GET</span><code class="path">/api/crm/reports/intraday</code></div><div class="sm"><span class="k">Auth</span><span class="v">existing CRM authentication and reports role group; MarketAuthorizationService intersects every requested website/country with the authenticated staff user&#x27;s markets</span></div><div class="sub">Request</div><pre class="code"><code>{
+  &quot;from&quot;: &quot;YYYY-MM-DDTHH:mm:ss+03:00&quot;,
+  &quot;to&quot;: &quot;YYYY-MM-DDTHH:mm:ss+03:00&quot;,
+  &quot;compare_dates&quot;: [
+    &quot;YYYY-MM-DD&quot;
+  ],
+  &quot;platform_id&quot;: &quot;optional integer&quot;,
+  &quot;country&quot;: &quot;optional string&quot;,
+  &quot;employee_id&quot;: &quot;optional integer&quot;,
+  &quot;method&quot;: &quot;optional string&quot;,
+  &quot;category&quot;: &quot;optional reporting category&quot;
+}</code></pre><div class="sub">Response</div><pre class="code"><code>{
+  &quot;timezone&quot;: &quot;Africa/Nairobi&quot;,
+  &quot;windows&quot;: &quot;selected and up to four same-duration comparison summaries&quot;,
+  &quot;breakdowns&quot;: &quot;country, website, employee, product and source&quot;,
+  &quot;coverage&quot;: &quot;CRM-recorded only, ambiguity and missing FX caveats&quot;
+}</code></pre><div class="sm"><span class="k">Errors</span><span class="v">422 for invalid dates, duration over366days, too many comparisons or report row limit;403 for explicit unauthorised platform/role prechecks; canonical unknown/unavailable country validation returns422</span></div></div></div></section>
+<h2 id="definitions-and-constraints">Definitions and constraints</h2>
+<p>New cash excludes wallet redemptions and unknown funding; earned-service value includes both and excludes wallet top-ups. Visitor product amounts stay separate from subscription/renewal employee totals. Employee attribution reuses payment.deal_id→deals.assigned_to; it is current deal ownership, not proof of who received cash or historical collector. Unassigned/visitor amounts remain explicit. Method is provider_key with source fallback; it is provider/source reporting, not a promise to distinguish operator when payment metadata does not retain it. Request option values derive only from accessible report scope. Comparison date changes the start date while preserving local time and duration, including overnight/multiday windows. The controller explicitly loads McpServer (which declares McpProtocolException) before invoking the exact-window classes and translates protocol failures to ordinary CRM validation responses. Future selected/comparison ends are rejected, rather than clipping and comparing unequal durations. Filtered missing-FX/unknown/reference/account counts are recomputed; ambiguity counts are explicitly labelled as before employee/method/category filters because canonical reporting omits excluded rows. Both new-cash transactions and successful service-payment records are separately named. At most four comparison dates; each report uses the existing50000row limit and an explicit366day bound. No provider, auth, callback or customer writes.</p>
+<section class="blk"><header class="bh">Risks</header><div class="bb"><div class="tw"><table><thead><tr><th>Risk</th><th>Impact</th><th>Likelihood</th><th>Mitigation</th></tr></thead><tbody><tr><td>Mixed currencies or missing rates look like comparable cash</td><td><span class="pill p-bad">high</span></td><td>—</td><td>Keep native maps; USD uses the same cached per-payment cents as MCP; missing USD is unavailable, not zero; do not sum native currencies together.</td></tr><tr><td>Filters alter retained receipt ambiguity or expose another staff market</td><td><span class="pill p-bad">high</span></td><td>—</td><td>Run the canonical exact report first, then filter eligible rows; request scope validated before reading and options/breakdowns stay inside the same authorised platforms.</td></tr><tr><td>Shared dirty checkout ships unrelated work or drops weekend security patches</td><td><span class="pill p-bad">high</span></td><td>—</td><td>Retain preimages and exact task delta, let parent prepare clean release against current remote/live baseline and preserve three security overlays. No commit/build/production actions by this executor.</td></tr></tbody></table></div></div></section>
+<h2 id="audit-history">Audit history</h2>
+<p>Round1 NOT READY: explicit MCP exception boundary, future-window policy and filtered coverage needed. All added to the contract; successful count denominator clarified.</p>
+<p>Round2 fresh audit by /root/intraday_plan_review: READY; no BLOCKER/SHOULD-FIX. Clarified unavailable-country422 versus explicit access403.</p>
+<h2 id="verification-and-rollback">Verification and rollback</h2>
+<p>Use disposable SQLite exact-report fixtures and direct controller calls for financial boundaries/filters, HTTP role checks and browser fixture for actual component. Run scoped PHP lint/Pint and frontend build through parent integration. Rollback removes only the additive endpoint/panel/service, restoring the original two-line Reports integration and route insertion; no migration or business data rollback. Parent commits the isolated release and matching compiled assets. Production acceptance remains a separate authorised deployment step.</p>
+<section class="blk" id="open-questions"><header class="bh">Open questions</header><div class="bb"><ol class="qs"></ol></div></section></main>
+<footer>Rendered from <code>plan.mdx</code> · review surface only — no code was written to produce this.</footer>
+</div></div></body></html>

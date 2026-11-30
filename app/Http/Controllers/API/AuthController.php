@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Platform;
 use Laravel\Socialite\Facades\Socialite;
 use App\Helpers\LogHelper;
+use App\Services\AuthSettingsService;
 
 class AuthController extends Controller
 {
@@ -93,8 +94,24 @@ class AuthController extends Controller
                 ], 401);
             }
         
+            // Legacy staff login must enforce the same policy as the CRM login.
+            if (($user->status ?? 'active') !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Account is inactive. Contact your administrator.',
+                ], 403);
+            }
+
+            if (! app(AuthSettingsService::class)->passwordLoginAllowedFor((string) $user->role)) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Password login is not enabled for this account. Use Google SSO.',
+                ], 403);
+            }
+
             // Create session
             Auth::login($user);
+            $request->session()->regenerate();
             
             LogHelper::record($user, 'login', $request, ['email' => $request->email]);
         

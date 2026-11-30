@@ -1,0 +1,59 @@
+---
+title: Traceable incoming-SMS wallet balances
+objective: Report Uganda and Kenya KopoKopo receiving balances with honest source, freshness and unavailable states through the existing read-only MCP tool.
+status: authorised implementation; evidence review
+owner: Ian Kuria
+date: 2026-11-30
+scope: receiving balance evidence and existing wallet MCP response
+non_goals:
+  - no provider calls, money movement, account enrollment or payment activation changes
+  - no Rwanda promise without a verified source
+---
+
+## Source and authorization
+
+Ian explicitly requested implementation and commit. Parent owns release/commit, emails and production reads. Existing `exotic_wallet_balance` is configured and implemented, but the connected plugin schema does not expose it; discovery/grant refresh remains a separate operational step.
+
+<Callout tone="decision" title="Evidence only" body="Retain the latest provider-stated SMS balance as an observation, never equate incoming collections or a successful payment with current available cash. Missing source is unavailable, never zero. Preserve original received time on history imports." />
+
+<Steps items={[
+ {"title":"Harden the existing signed receiving-SMS reader","reuses":"CollectionEvent, CollectionReceipt and account-specific parser registry","adds":"receipt/account/reference/currency/amount verification, bounded chronological search and source metadata; preserve latest() known-balance rows for existing CRM consumers","files":"app/Services/Collections/CollectionWalletBalanceService.php","verify":"synthetic Uganda paired layouts, older-history ingestion, wrong account/reference/source and events beyond the old 20-row window"},
+ {"title":"Add explicit MCP coverage and freshness","reuses":"CollectionAccessService account scope and existing exotic_wallet_balance tool","adds":"one outcome for each authorized receiving account, source, successful observation/update EAT times, stale/unavailable warnings and evidence limits","files":"app/Services/Mcp/McpOperationsFeedService.php; app/Services/Mcp/ToolRegistry.php","verify":"authenticated MCP calls with authorized/denied/shared markets; raw SMS/phones/reference absent"},
+ {"title":"Accept Kenya evidence only from a verified incoming source","reuses":"signed collection_events and account/device binding if actual production evidence supports it","adds":"strict source-specific read-only KopoKopo balance parser after source/format confirmation; otherwise explicit unavailable state and exact ingestion dependency","files":"new source adapter only if verified; tests/Feature/Mcp/McpWalletBalanceCoverageTest.php","verify":"review redacted source examples; reject other senders/currency, gross totals, outgoing SMS and quarantine sources"}
+]} />
+
+<DataModel name="MCP receiving balance row" fields={[
+ {"name":"balance","type":"number|null","note":"Latest stated balance only; null when unavailable"},
+ {"name":"currency","type":"string"},
+ {"name":"reported_at_eat","type":"string|null","note":"Original provider/device observation time"},
+ {"name":"last_successful_update_at_eat","type":"string|null","note":"Successful intake timestamp; never refreshes observation age"},
+ {"name":"status","type":"fresh|stale|unavailable"},
+ {"name":"warnings","type":"string[]"},
+ {"name":"source","type":"string|null"}
+]} />
+
+<Endpoint method="POST" path="/api/mcp tools/call exotic_wallet_balance" auth="existing MCP tool grant plus admin/sub_admin/sales role and complete account market scope; never widen grants" request={{"platform_id":"optional integer"}} response={{"rows":"authorized receiving balance outcomes","definition":"SMS snapshot, not provider-certified current balance"}} errors="403 for out-of-market platform or denied role/grant" />
+
+<Risks items={[
+ {"risk":"Newer debit or transfer makes a credit snapshot inaccurate","impact":"high","mitigation":"explicit observation basis and age warning, no live available-balance claim"},
+ {"risk":"Old imported messages look current","impact":"high","mitigation":"order/freshness by original SMS time, expose ingestion timestamp separately"},
+ {"risk":"Kenya has no trusted incoming SMS capture","impact":"high","mitigation":"verify actual stored source first; expose unavailable instead of inventing account balance or treating outgoing logs as evidence"},
+ {"risk":"Shared dirty files sweep unrelated changes into release","impact":"high","mitigation":"save preimages and scoped patch; parent stages/integrates only owned delta and preserves incident overlays"}
+]} />
+
+## Audit corrections and exact behavior
+
+Round1 NOT READY required explicit freshness/chronology, bounded completeness, account/source integrity and Kenya evidence gates. Accepted all four findings. Fresh round2 returned READY for Uganda hardening and additive MCP coverage, with Kenya explicitly source-gated. Added account-specific clock corroboration and newer parsed messages lacking balance to uncertainty checks. Existing user implementation authorization carries through; no new permission loop.
+
+- Freshness is a documented fixed server policy of24hours, returned as stale_after_minutes. Receiving-device contact is separately stale after15minutes, with both threshold and last-seen EAT time returned. Contact is not claimed to prove SMS listener/permission/SIM health; historical uploads also refresh last_seen_at. Status fresh means recent SMS snapshot, never independently confirmed available funds. Missing/future clocks cannot be fresh.
+- Validated receipt provider_at defines observation time where available; otherwise original SMS receive time is named as the clock basis. Ingestion is separate. Choose newest observation time across up to500 candidates, not ingestion order. Older imported/redelivered credit must not displace a newer provider statement.
+- Read501events and scan500 to detect truncation. Return search_truncated separately. Latest-observation coverage is proven when the selected provider clock is later than the oldest scanned SMS receive clock+2minutes, since valid older clocks cannot exceed their own receive time+2minutes. Otherwise scan-limit/clock uncertainty is stale/unavailable. Regression covers both proven-latest and incomplete outcomes.
+- Use account-specific parser, only signed collection source kinds live/historical, linked account/reference/currency/principal match and valid clocks. Exclude conflicting events/receipts; warn on suspended capture or newer unparsed/quarantined events, retaining only last-known evidence.
+- Kenya adapter is not implemented or claimed until parent supplies actual incoming source/format/binding. An unavailable row is an honest coverage improvement only; no outgoing SMS logs, generic KES receipt parser or financial-path mutations.
+- Existing numeric/display fields remain; newest known rows for CRM latest() remain compatible. New report() exposes authorized unavailable accounts for MCP only.
+
+## Verification and rollback
+
+Run exact focused PHPUnit files on in-memory SQLite; no production calls or migrations. Retain legacy wallet UI tests and operation feed tests. PHP lint and scoped Pint. Reverting the task-owned PHP delta restores old response; no schema/data rollback required. Production acceptance later needs actual authenticated tool discovery/grant and trusted source readback.
+
+<Questions items={[]} />

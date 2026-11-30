@@ -822,6 +822,7 @@ Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.imper
 
         // Reports
         Route::get('/reports/summary', [ReportController::class, 'summary']);
+        Route::get('/reports/intraday', \App\Http\Controllers\CRM\IntradayRevenueReportController::class)->middleware('throttle:20,1');
         Route::get('/reports/expiry-reconciliation', [ReportController::class, 'expiryReconciliation']);
         Route::get('/reports/scorecard/preview', [ScorecardExportController::class, 'weeklyScorecard']);
         Route::post('/reports/scorecard/export', [ScorecardExportController::class, 'exportScorecard']);
@@ -1381,7 +1382,8 @@ Route::post('/billing/mpesa/callback', [BillingController::class, 'mpesaCallback
 Route::post('/billing/pawapay/callback', [BillingController::class, 'pawaPayCallback']);
 
 // SMS logs (public)
-Route::get('/sms-logs', [SmsLogController::class, 'messages']);
+Route::get('/sms-logs', [SmsLogController::class, 'messages'])
+    ->middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.impersonation', 'role:admin,sub_admin']);
 
 // Profile activation/deactivation (staff only)
 Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.impersonation', 'role:admin,sub_admin'])->group(function () {
@@ -1390,7 +1392,8 @@ Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.imper
 });
 
 // Activity logs (public)
-Route::get('/activity-logs', [ActivityLogController::class, 'activityLogs']);
+Route::get('/activity-logs', [ActivityLogController::class, 'activityLogs'])
+    ->middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.impersonation', 'role:admin,sub_admin']);
 
 // Profile lists (public)
 Route::get('/activated-profiles', [PaymentController::class, 'listActivatedProfiles']);

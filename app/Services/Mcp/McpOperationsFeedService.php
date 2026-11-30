@@ -49,27 +49,50 @@ class McpOperationsFeedService
             ->get(['collection_account_platforms.account_id', 'platforms.name'])
             ->groupBy('account_id')->map(fn ($rows) => $rows->pluck('name')->unique()->sort()->values()->all());
 
-        $rows = collect(app(CollectionWalletBalanceService::class)->latest($accountIds))->map(function (array $row) use ($markets): array {
+        $rows = collect(app(CollectionWalletBalanceService::class)->coverage($accountIds))->map(function (array $row) use ($markets): array {
             $at = $row['at'] ? \Carbon\CarbonImmutable::parse($row['at']) : null;
+            $ingested = ! empty($row['ingested_at']) ? \Carbon\CarbonImmutable::parse($row['ingested_at']) : null;
+            $minutes = $at ? (int) max(0, $at->diffInMinutes(now())) : null;
+            $staleAfter = 1440;
+            $warnings = $row['warnings'];
+            if ($at && $minutes >= $staleAfter) {
+                $warnings[] = 'sms_balance_is_stale';
+            }
+            $status = $row['minor'] === null ? 'unavailable' : ($warnings ? 'stale' : 'fresh');
 
             return [
                 'wallet' => $row['label'],
                 'markets' => $markets[$row['account_id']] ?? [],
                 'currency' => $row['currency'],
-                'balance' => round($row['minor'] / 100, 2),
-                'balance_display' => $row['currency'].' '.number_format($row['minor'] / 100, 2),
+                'balance' => $row['minor'] !== null ? round($row['minor'] / 100, 2) : null,
+                'balance_display' => $row['minor'] !== null ? $row['currency'].' '.number_format($row['minor'] / 100, 2) : null,
                 'reported_at' => $at?->toIso8601String(),
                 'reported_at_eat' => $at ? $this->eat($at) : null,
-                'minutes_since_report' => $at ? (int) max(0, $at->diffInMinutes(now())) : null,
-                'source' => 'Stated in the latest credit SMS received on the wallet\'s receiving phone',
+                'last_successful_update_at' => $ingested?->toIso8601String(),
+                'last_successful_update_at_eat' => $ingested ? $this->eat($ingested) : null,
+                'minutes_since_report' => $minutes,
+                'stale_after_minutes' => $staleAfter,
+                'status' => $status,
+                'warnings' => array_values(array_unique($warnings)),
+                'source' => $at ? 'Provider-stated receiving balance in an account-bound incoming SMS; not a live provider query' : null,
+                'source_kind' => $row['source_kind'],
+                'time_basis' => $row['time_basis'],
+                'coverage_complete' => $row['coverage_complete'],
+                'search_truncated' => $row['search_truncated'],
+                'search_limit' => $row['search_limit'],
+                'device_contact_status' => $row['device_contact_status'],
+                'device_last_seen_at_eat' => $row['device_last_seen_at'] ? $this->eat(\Carbon\CarbonImmutable::parse($row['device_last_seen_at'])) : null,
+                'device_contact_stale_after_minutes' => $row['device_contact_stale_after_minutes'],
             ];
         })->values()->all();
 
         return [
-            'definition' => 'The balance the provider\'s own credit SMS reported right after the most recent incoming payment. It is never computed.',
+            'definition' => 'Latest verified incoming-SMS balance observation per authorized receiving account. Fresh means a recent observation, not independently verified current available funds. It is never computed from collections.',
             'caveats' => [
                 'Withdrawals, transfers or charges made after that SMS are not reflected until the next credit SMS arrives.',
-                'Wallets without a recent credit SMS that states a balance are omitted.',
+                'Missing incoming SMS evidence is unavailable, never zero. Kenya provider collection webhooks do not establish a KopoKopo balance.',
+                'A snapshot is stale after 24 hours or when source/search integrity is uncertain. Original observation time and successful ingestion time are separate.',
+                'Device last contact is not proof of an active SMS listener or SIM/permission health; an imported historical message can also update device contact.',
             ],
             'rows' => $rows,
         ];

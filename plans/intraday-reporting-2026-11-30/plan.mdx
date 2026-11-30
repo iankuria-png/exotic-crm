@@ -1,0 +1,50 @@
+---
+title: Exact-time revenue comparisons in CRM Reports
+objective: Let authorised staff compare equivalent EAT revenue windows with exact MCP financial definitions and market access intact.
+status: implementation authorised by Ian
+owner: Ian Kuria
+date: 2026-11-30
+scope: additive Reports panel, read-only endpoint and exact-window presenter
+non_goals:
+  - no payment mutations or provider calls
+  - no CEO dashboard redesign or replacement of daily report metrics
+  - no production deployment or security-overlay changes
+---
+
+## Decision and architecture
+
+Reuse the actual `RevenueReportingService::report` snapshot and `RevenueReportingWindow` contract: inclusive start/exclusive end, EAT timestamps with explicit offsets, retained-history receipt ambiguity exclusion and cached-only USD FX plus original currencies. New CRM aggregation filters the already eligible rows, so the unfiltered financial totals match MCP exactly. Existing daily Reports remains untouched; a separate intraday panel makes its scope explicit.
+
+<Callout tone="decision" body="Ian explicitly requested implementation and a commit. This plan records the implementation contract under that existing authorization; no new approval loop or deployment is introduced." />
+
+<Wireframe title="Reports — intraday comparison" surface="desktop" html="<div style='border:1px solid var(--wf-line);padding:16px'><div style='font-weight:600'>Intraday revenue</div><p style='color:var(--wf-muted)'>Africa/Nairobi · EAT · Start inclusive, end exclusive</p><div>From 30 Nov, 00:00 · To 30 Nov, 17:50 · Compare: 23 Nov, 16 Nov, 9 Nov</div><p>Country · Website · CS employee · Payment method · Revenue category</p><div style='border-top:1px solid var(--wf-line);padding-top:12px'>Window | New cash | Earned-service value | Successful transactions | Change</div><p>Country and employee breakdowns · Visitor unlocks separate from subscription revenue</p><div>Apply report · Export CSV</div></div>" />
+
+<Steps items={[
+ {"title":"Reuse exact reporting with scoped filters","reuses":"RevenueReportingService report/_rows, existing MarketAuthorizationService and payment→deal assigned_to attribution used in ReportController","adds":"IntradayRevenueReportService with bounded comparisons, country/site/employee/method/category filters and integer-cent aggregations","files":"app/Services/IntradayRevenueReportService.php","verify":"same-window equality with MCP; midnight, missing FX, excluded receipts, all filters and market-denial fixtures"},
+ {"title":"Expose a read-only CRM report","reuses":"existing authenticated CRM reports role group admin/sub_admin/sales/field_sales","adds":"controller and GET /reports/intraday; validation and no-store response; no raw payment or customer identifiers","files":"app/Http/Controllers/CRM/IntradayRevenueReportController.php; routes/api.php","verify":"request validation, staff market intersection and denied marketing/unauthenticated access"},
+ {"title":"Add a usable report panel","reuses":"Reports page, existing api/useQuery/currency components and CRM surfaces","adds":"independent EAT date-time form, up to four comparison start dates using identical elapsed duration/time-of-day, filters, explicit apply, comparison/country/employee tables and CSV","files":"resources/js/components/reports/IntradayRevenueReport.jsx; resources/js/pages/Reports.jsx","verify":"component fixture browser across desktop/mobile; errors/loading/empty/missing FX; filter requests, compare dates and CSV"}
+]} />
+
+<Endpoint method="GET" path="/api/crm/reports/intraday" auth="existing CRM authentication and reports role group; MarketAuthorizationService intersects every requested website/country with the authenticated staff user's markets" request={{"from":"YYYY-MM-DDTHH:mm:ss+03:00","to":"YYYY-MM-DDTHH:mm:ss+03:00","compare_dates":["YYYY-MM-DD"],"platform_id":"optional integer","country":"optional string","employee_id":"optional integer","method":"optional string","category":"optional reporting category"}} response={{"timezone":"Africa/Nairobi","windows":"selected and up to four same-duration comparison summaries","breakdowns":"country, website, employee, product and source","coverage":"CRM-recorded only, ambiguity and missing FX caveats"}} errors="422 for invalid dates, duration over366days, too many comparisons or report row limit;403 for explicit unauthorised platform/role prechecks; canonical unknown/unavailable country validation returns422" />
+
+## Definitions and constraints
+
+New cash excludes wallet redemptions and unknown funding; earned-service value includes both and excludes wallet top-ups. Visitor product amounts stay separate from subscription/renewal employee totals. Employee attribution reuses payment.deal_id→deals.assigned_to; it is current deal ownership, not proof of who received cash or historical collector. Unassigned/visitor amounts remain explicit. Method is provider_key with source fallback; it is provider/source reporting, not a promise to distinguish operator when payment metadata does not retain it. Request option values derive only from accessible report scope. Comparison date changes the start date while preserving local time and duration, including overnight/multiday windows. The controller explicitly loads McpServer (which declares McpProtocolException) before invoking the exact-window classes and translates protocol failures to ordinary CRM validation responses. Future selected/comparison ends are rejected, rather than clipping and comparing unequal durations. Filtered missing-FX/unknown/reference/account counts are recomputed; ambiguity counts are explicitly labelled as before employee/method/category filters because canonical reporting omits excluded rows. Both new-cash transactions and successful service-payment records are separately named. At most four comparison dates; each report uses the existing50000row limit and an explicit366day bound. No provider, auth, callback or customer writes.
+
+<Risks items={[
+ {"risk":"Mixed currencies or missing rates look like comparable cash","impact":"high","mitigation":"Keep native maps; USD uses the same cached per-payment cents as MCP; missing USD is unavailable, not zero; do not sum native currencies together."},
+ {"risk":"Filters alter retained receipt ambiguity or expose another staff market","impact":"high","mitigation":"Run the canonical exact report first, then filter eligible rows; request scope validated before reading and options/breakdowns stay inside the same authorised platforms."},
+ {"risk":"Shared dirty checkout ships unrelated work or drops weekend security patches","impact":"high","mitigation":"Retain preimages and exact task delta, let parent prepare clean release against current remote/live baseline and preserve three security overlays. No commit/build/production actions by this executor."}
+]} />
+
+## Audit history
+
+Round1 NOT READY: explicit MCP exception boundary, future-window policy and filtered coverage needed. All added to the contract; successful count denominator clarified.
+
+Round2 fresh audit by /root/intraday_plan_review: READY; no BLOCKER/SHOULD-FIX. Clarified unavailable-country422 versus explicit access403.
+
+## Verification and rollback
+
+Use disposable SQLite exact-report fixtures and direct controller calls for financial boundaries/filters, HTTP role checks and browser fixture for actual component. Run scoped PHP lint/Pint and frontend build through parent integration. Rollback removes only the additive endpoint/panel/service, restoring the original two-line Reports integration and route insertion; no migration or business data rollback. Parent commits the isolated release and matching compiled assets. Production acceptance remains a separate authorised deployment step.
+
+<Questions items={[]} />

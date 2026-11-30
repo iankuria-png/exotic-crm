@@ -13,6 +13,7 @@ import useReportingCurrency from '../hooks/useReportingCurrency';
 import { formatCurrency, asNumber } from '../utils/currency';
 import CurrencyAmount from '../components/CurrencyAmount';
 import { BarList, InsightEmptyState } from '../components/shared/InsightStates';
+import IntradayRevenueReport from '../components/reports/IntradayRevenueReport';
 
 const PROFILE_ENGAGEMENT_LABELS = {
     phone_click: 'Phone',
@@ -477,6 +478,7 @@ export default function Reports() {
                     </div>
                 )}
             />
+            {!isMarketing && <IntradayRevenueReport platforms={platforms} />}
             <ScorecardExportModal
                 open={scorecardModalOpen}
                 onClose={() => setScorecardModalOpen(false)}
