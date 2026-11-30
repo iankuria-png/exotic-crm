@@ -36,6 +36,26 @@ class KopokopoReceiptParser
         return ['event_key' => 'webhook:'.$id, 'topic' => $topic, 'observation' => $this->resource($data['event']['resource'] ?? null, $topic)];
     }
 
+    /** Polling also contains business credits; sending tills are never customer identities. */
+    public function pollRow(mixed $row): array
+    {
+        if (! is_array($row) || ! in_array($row['type'] ?? null, ['Buygoods Transaction', 'External Till to Till Transaction'], true)) {
+            throw new CollectionException('provider_poll_transaction_type_requires_review', 422);
+        }
+        $resource = $row['resource'] ?? null;
+        $status = is_array($resource) && is_string($resource['status'] ?? null) ? strtolower($resource['status']) : null;
+        $topic = $status === 'reversed' ? self::REVERSED : self::RECEIVED;
+        if ($row['type'] === 'External Till to Till Transaction') {
+            if (! in_array($status, ['received', 'reversed'], true)) {
+                throw new CollectionException('provider_business_transfer_direction_requires_review', 422);
+            }
+            // Business sender metadata can be null. Only financial fields are authoritative; never infer a customer.
+            $resource = array_intersect_key($resource, array_flip(['id', 'reference', 'amount', 'currency', 'status', 'till_number', 'origination_time']));
+        }
+
+        return ['topic' => $topic, 'observation' => $this->resource($resource, $topic)];
+    }
+
     public function resource(mixed $r, string $topic, bool $statement = false): array
     {
         if (! is_array($r) || ($r['till_number'] ?? null) !== config('collection_kopokopo.till') || ($r['currency'] ?? null) !== 'KES') {

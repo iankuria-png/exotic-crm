@@ -247,7 +247,9 @@ class KopokopoConnectionService
             if (! is_string($attributes['status'] ?? null)) {
                 throw new CollectionException('provider_poll_status_requires_review', 422);
             }
+            // Received describes the asynchronous poll request, never a confirmed payment result.
             $status = strtolower($attributes['status']);
+            $status = $status === 'received' ? 'pending' : $status;
             if (! in_array($status, ['success', 'pending', 'failed'], true)) {
                 throw new CollectionException('provider_poll_status_requires_review', 422);
             }
@@ -255,15 +257,16 @@ class KopokopoConnectionService
             if (! is_array($transactions) || ! array_is_list($transactions) || count($transactions) >= config('collection_kopokopo.max_poll_rows') || ! empty($attributes['_links']['next'])) {
                 throw new CollectionException('provider_poll_coverage_incomplete', 422);
             }
+            if ($status === 'pending' && $transactions !== []) {
+                throw new CollectionException('provider_pending_poll_has_transactions', 422);
+            }
             $observations = [];
             $resourcesSeen = [];
             $referencesSeen = [];
             foreach ($transactions as $row) {
-                if (($row['type'] ?? null) !== 'Buygoods Transaction') {
-                    throw new CollectionException('provider_poll_transaction_type_requires_review', 422);
-                }
-                $topic = in_array(data_get($row, 'resource.status'), ['Reversed', 'reversed'], true) ? KopokopoReceiptParser::REVERSED : KopokopoReceiptParser::RECEIVED;
-                $observation = app(KopokopoReceiptParser::class)->resource($row['resource'] ?? null, $topic);
+                $parsed = app(KopokopoReceiptParser::class)->pollRow($row);
+                $topic = $parsed['topic'];
+                $observation = $parsed['observation'];
                 if (isset($resourcesSeen[$observation['resource_id']]) || isset($referencesSeen[$observation['reference']])) {
                     throw new CollectionException('provider_poll_row_identity_conflict', 422);
                 }
@@ -292,6 +295,9 @@ class KopokopoConnectionService
                 $p->update(['state' => 'needs_review', 'last_error_code' => 'provider_poll_identity_mismatch']);
 
                 return ['status' => 'quarantined', 'reason' => 'provider_poll_identity_mismatch'];
+            }
+            if ($p->state === 'complete' && $status === 'pending') {
+                return ['status' => 'duplicate']; // A late empty acknowledgement cannot replace completed coverage.
             }
             $financial = array_map(fn ($row) => array_intersect_key($row['observation'], array_flip(['resource_id', 'reference', 'principal_minor', 'currency', 'provider_at', 'reversed'])), $observations);
             usort($financial, fn ($a, $b) => strcmp($a['resource_id'], $b['resource_id']));
