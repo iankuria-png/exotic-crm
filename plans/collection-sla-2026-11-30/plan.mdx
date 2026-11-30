@@ -1,0 +1,47 @@
+---
+title: Full-period payment activation SLA
+objective: Let staff assess every captured incoming payment in a selected EAT period, including overdue waiting payments.
+status: implemented and verified; shipment authorized by Ian
+owner: Ian K
+date: 2026-11-30
+scope: incoming office payments reporting
+non_goals:
+  - no payment writes or provider changes
+  - no new tracker or production deployment
+---
+
+## Outcome
+
+Incoming office payments gains its own SLA period controls. Today, This week (Monday start), This month and inclusive custom dates use EAT. Receipt search, status and pagination remain separate and never shrink the SLA cohort. Coverage is captured incoming office receipts, not all online checkout payments.
+
+<Wireframe title="Incoming office payments — SLA panel" surface="panel" caption="Shown above the receipt filters, even when the receipt table is empty. Values below are labelled examples." html="<div style='padding:16px;border:1px solid var(--wf-line);border-radius:var(--wf-radius);background:var(--wf-card)'><strong>Payment activation SLA</strong><p>Today · This week · This month · Custom dates</p><p>All captured payments for the selected receiving market · EAT</p><div style='display:flex;flex-wrap:wrap;gap:24px'><span>Within 2 minutes<br/><strong>80% · 80 of 100 measured activations</strong></span><span>Still waiting<br/><strong>5 overdue</strong></span><span>Median paid → active<br/><strong>1 min</strong></span></div><p>Automatic · Customer service · Actor unknown</p><p>Example values · Historical and incomplete timing evidence reported separately</p></div>" />
+
+## Contract
+
+A new GET endpoint reuses CollectionAccessService::accountIdsForView and the existing authenticated collections role group. It freezes the authorized maximum receipt ID once (returned as metadata), then counts and processes only IDs up to that watermark using chunkById in batches of 100, with a 50,000-row guard that rejects excessive requests rather than returning partial figures. No persistent cache or write is needed. Presets end at server now; custom ends at the earlier of next-day midnight and server now. Future dates and reversed dates fail validation. Cohort date uses provider_at, first_received_at, then created_at for coverage only. Timing never substitutes created_at for payment time.
+
+Allocation/sale actor resolution reuses CollectionActivationAttribution with owned usage only, avoiding its per-payment historical fallback. Already-recorded codes use report-local batched exact payment/deal/platform activation snapshots; an exact deal.payment_id fallback retains timing with actor unknown. Only explicit staff/automatic execution values assign those groups; absent/unrecognized execution remains unknown. Unretained historical activation evidence is excluded rather than queried per row. Incomplete reference lookup (usage.complete=false) is excluded, never counted as waiting. Allocation timing requires an actual successful, non-superseded primary_paid / target_paid / verification_only effect verified_at (or stored receipt-link evidence). Sale timing requires confirmed_at. Missing evidence, pre-payment activation, future activation, conflicting references, historical imports and reversed/disputed funds remain explicit coverage exclusions. Unknown actors with verified timing form their own group. Unconfirmed receipts with usable paid/arrival timestamps remain waiting; partial sales remain waiting until fully confirmed. The two-minute rate is explicitly for measured completed activations; waiting and overdue counts are adjacent, never silently treated as passes. Report includes maximum completed delay and oldest waiting age.
+
+<Endpoint method="GET" path="/api/crm/collections/activation-sla" auth="Existing auth:sanctum, CRM session/active/impersonation and admin/sub_admin/sales middleware; CollectionAccessService restricts every account to all its bound markets accessible to the actor." request={{"period":"today | week | month | custom","date_from":"Y-m-d for custom","date_to":"Y-m-d for custom","platform_id":"optional positive integer","account_id":"optional UUID"}} response={{"timezone":"Africa/Nairobi","as_of":"ISO8601","window":{"from":"ISO8601","to":"ISO8601 exclusive"},"summary":"counts, completion rate, median/max seconds and waiting ages","groups":"all / automatic / staff / unknown","coverage":"excluded counts by reason"}} errors="401/403 auth/scope, 404 disabled workspace, 422 invalid dates or over 50,000 receipts; Cache-Control no-store" />
+
+<Steps items={[
+ {"title":"Add a scoped full-period report","reuses":"CollectionAccessService, CollectionReceiptStatusService and CollectionActivationAttribution","adds":"new read-only service/controller with EAT windows, chunked cohort and evidence-aware totals","files":"app/Services/Collections/CollectionActivationSlaService.php (new); app/Http/Controllers/CRM/CollectionActivationSlaController.php (new); routes/collection.php","verify":"SQLite feature tests beyond 25 and 100 rows, query-count scaling for legacy and audited recorded payments, saturated reference lookup, midnight/week/month boundaries, watermark guard, missing evidence and permissions"},
+ {"title":"Replace page summary with period controls","reuses":"existing CRM controls, React Query, current user cache identity and receiving-market selection","adds":"standalone SLA component above receipt filters, explicit custom-date Apply, refresh, CSV summary, loading/error/empty states","files":"resources/js/components/collections/CollectionActivationSla.jsx (new); CollectionWorkspace.jsx","verify":"actual component browser fixture at 1440, 390 and 320px; keyboard toggles, custom validation, market switch, CSV and failure states"},
+ {"title":"Validate an isolated release candidate","reuses":"origin/main source archive, existing dependency symlinks and project checks","adds":"owned patch, test/build evidence and local task checkpoint without touching shared build/index","files":"output/collection-sla-2026-11-30; docs/agent/tasks/collection-sla-2026-11-30.md (new)","verify":"focused PHP tests and relevant collection regressions, browser fixture and production Vite build against origin/main plus owned changes"}
+]} />
+
+<Risks items={[
+ {"risk":"Historical imports or absent site confirmation inflate performance","impact":"high","mitigation":"Separate coverage reasons and require confirmed timestamps; retain waiting receipts beside completed-rate metrics."},
+ {"risk":"Shared account reveals another market","impact":"high","mitigation":"Reuse the account access service and test shared-account denial plus explicit inaccessible market."},
+ {"risk":"Working checkout differs from shipped attribution and security fixes","impact":"high","mitigation":"Validate on an origin/main archive with only task-owned patch; preserve main/index/build and never overwrite unrelated attribution work."}
+]} />
+
+## Verification
+
+Run PHP 8.2 artisan feature tests against disposable SQLite and the existing collection access/status/link suites. Bundle the actual component into an intercepted local browser fixture; exercise all period switches, custom dates, receiving market, retry, CSV, narrow viewport and empty table independence. Build the isolated release candidate; retain logs, screenshots and source patch locally. No production mutation or shipment is inferred.
+
+## Audit log
+
+Round 1: NOT READY — recorded-payment fallback had per-payment queries; incomplete reference lookups could be misclassified; cohort needed a stable maximum ID; missing execution could imply automatic. Plan now uses report-local batched snapshots, explicit unknown exclusions, chunkById with watermark and explicit execution enum. Round 2: fresh independent review READY, no blockers or should-fix findings. Rollback restores the workspace import/render and removes the additive route; no migration or data reversal.
+
+<Questions items={[]} />

@@ -1,0 +1,38 @@
+# Full-period payment activation SLA — 30 November 2026
+
+- Status: **IMPLEMENTED / VERIFIED**, commit and push authorized by Ian on30November. Matching build prepared; production deployment and live acceptance remain pending. Git and the local shipment checkpoint establish the final commit/push result.
+- Authorized scope: Ian requested full-period SLA reporting for the team, with Today, This week, This month and custom controls. EWMS remains the sole departmental tracker; this file retains implementation evidence.
+- Baseline: shared main `19c67e2e`, remote source `7cd87322`; extensive unrelated work and existing index/build preserved. Validation uses a clean origin/main archive, not the mixed shared checkout.
+
+## Result and definitions
+
+Payments → Incoming office payments now shows **Payment activation SLA** above receipt filters. Server-side aggregation spans all receipt pages and is independent of receipt search/status/sort/page/date filters. Market scope follows the existing Receiving market selector. The panel remains visible when the receipt table is empty.
+
+Today/week/month calculate immediately; custom dates apply explicitly. All windows use EAT; weeks start Monday; custom end dates include the whole day up to now. Future/reversed dates are rejected. There is no arbitrary maximum custom date span. Requests exceeding 50,000 captured receipts return a clear error, never partial metrics; narrow the market or dates. A fixed maximum receipt ID and chunkById guard concurrent arrivals.
+
+Metrics: completed activations within the exact two-minute target (120 seconds inclusive), measured count, over-target completed count, median and maximum duration, waiting count, waiting over two minutes and oldest waiting age. Automatic, Customer service and unknown actor groups remain separate. The rate is explicitly completed-only; waiting receipts are adjacent and never passes. Historical custom periods report current known outcomes for that payment cohort, with waiting age measured at refresh time, rather than reconstructing a historical end-of-period snapshot.
+
+Scope is captured incoming office payment receipts, not all online checkout payments. Provider paid time is preferred, otherwise phone arrival. Missing paid timestamps use record creation only to select/count coverage; no fake SLA timing. Historical imports, unavailable funds, conflicting/incomplete reference evidence, missing amount/currency/times, negative and future activation timestamps have explicit excluded counts. Allocation timing requires a successful non-superseded primary/target/verification effect with verified_at (or stored receipt-link evidence); confirmed sales require confirmed_at. Partial sales remain waiting.
+
+The report reuses CollectionAccessService and the existing protected collection route group/capability, preserving shared-account/market restrictions. Existing allocation/sale actor resolution is reused; recorded payment timing uses fixed batched exact payment/deal/platform snapshots plus exact linked-deal fallback with unknown actor. Other missing legacy audit evidence is excluded rather than queried once per payment. No payment, provider, entitlement or configuration writes; no schema change. Response is private/no-store. Refresh, CSV export and explicit loading/error/empty/changed-custom-date states included. Failed refresh hides old figures and disables export until recovery.
+
+## Verification
+
+Evidence root: `output/collection-sla-2026-11-30/`; isolated release source/assets under `release/`.
+
+- Final formatted source: PHP 8.2.30 `vendor/bin/phpunit tests/Feature/Collections/CollectionActivationSlaTest.php`: **12 tests / 99 assertions PASS**, 42.68s. Full cohort134 receipts across25-row pages and100-row chunks; exact target, pending/partial, exclusions/fallback, EAT midnight/week/month/custom, batch query scaling for44 recorded payments, actual626-reference saturation, market/shared-account/role/disabled scope, concurrent insertion watermark and50,001-row guard. SQLite in-memory only.
+- Related access/status/subscription-link run: **37 exercised / 36 pass / 1 pre-existing strict amount-type failure**,512assertions. `CollectionSubscriptionLinkTest::test_sales_can_link_the_existing_manual_subscription_without_more_service_or_cash` expects string35000.00, SQLite returns35000 at line104. Reproduced with unchanged origin/main collection routes (1test/33assertions); no SLA endpoint reached. Logs `backend-final.log`, `baseline-link-failure.log`. This is not counted as passing or repaired outside scope.
+- Browser: **9 PASS**,16.3s, actual isolated-release CollectionWorkspace with labelled API fixtures, no dev server/external API. Today/week/month/custom/market, filter independence, empty receipt page, exact group coverage, CSV, invalid custom inputs, loading, error/retry and failed-refresh stale-data hiding.1440/390/320px containment and retained screenshots visually inspected at desktop/phone. `browser-final.log`; screenshots under `release/output/collection-sla-2026-11-30/`.
+- Production Vite build PASS24.13s; `assets/app-D-s8AKoV.js` + `assets/app-Bjh9283b.css`. Compiled SLA API/title verified. Existing forecast CSS selector and large-bundle warnings retained. Shared checkout public/build was not replaced.
+- Scoped Pint3files PASS; PHP syntax3paths PASS; exact3weekend security source paths equal origin/main, including legacy callback/auth and protected SMS/activity routes. `candidate-manifest.json` retains hashes.
+- Index fingerprint unchanged:89abac72b4b1b079fb6d51b7c48c65a54b808a9559e875236faaa34f172e1eab. No branches/worktrees; no WP app/source change, payment/customer mutation, production calls or email sends.
+
+## Source, plan and resumption
+
+Owned new paths: `app/Services/Collections/CollectionActivationSlaService.php`, `app/Http/Controllers/CRM/CollectionActivationSlaController.php`, `resources/js/components/collections/CollectionActivationSla.jsx`, feature test and browser spec/fixture. Shared delta: one collection route, workspace import/render and removal of visible-page summary import/render. Prior unrelated changes in both shared files are preserved. The origin/main candidate additionally preserves its existing Matching quality interface and current shipped attribution; do not copy the old main workspace wholesale into a release.
+
+Typed plan: `plans/collection-sla-2026-11-30/plan.mdx` / `plan.html`. Two audit rounds; fresh READY after fixing per-payment queries, incomplete reference handling, stable watermark and unknown execution classification. Ian's explicit implementation request carries through local verification; no redundant approval gate imposed. Rollback removes the additive route/panel and restores the previous summary; no migration/data reversal.
+
+Release preparation: `owned-source.patch` contains only eight task-owned source/test paths against7cd87322; `candidate-manifest.json` includes complete source/assets hashes. Build and deploy only from a reviewed current-origin candidate, retaining all security/provider changes. Next authorized shipment should recheck origin and live state, isolate these bytes and matching build, then commit/push under the ship workflow and update the WP changelog. Deployment/live staff acceptance remains separate. Do not reopen Uganda's already completed receiver recovery.
+
+Local verification harness note: vendor package directories are shared symlinks, with a physical candidate Composer metadata directory and unique candidate loader identity. Tests were run via candidate vendor/bin/phpunit to keep App/Tests/factory resolution inside the candidate. Initial harness-only loader/path and fixture-option errors were corrected before final results; earlier failed logs are retained.

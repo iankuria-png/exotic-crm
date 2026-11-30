@@ -15,6 +15,7 @@ Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.imper
         Route::get('capabilities', [CollectionPaymentController::class, 'capabilities']);
         Route::get('clients/{client}/reference-suggestions', [\App\Http\Controllers\CRM\CollectionReferenceSuggestionController::class, 'index'])->whereNumber('client');
         Route::get('clients/{client}/sales', [CollectionSalesController::class, 'clientSales'])->whereNumber('client');
+        Route::get('activation-sla', \App\Http\Controllers\CRM\CollectionActivationSlaController::class);
         Route::get('receipts', [CollectionPaymentController::class, 'index']);
         Route::get('receipts/{receipt}', [CollectionPaymentController::class, 'show'])->whereNumber('receipt');
         Route::get('receipts/{receipt}/review-context', [CollectionPaymentController::class, 'reviewContext'])->whereNumber('receipt');
