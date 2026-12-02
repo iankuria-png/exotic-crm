@@ -20,8 +20,10 @@ return [
     // Ian approved the full purchased period from correction on 6 November.
     'correction_duration_policy' => 'full_purchased',
     'rule_version' => 'tz-reviewed-v1',
-    'parser_versions' => ['vodacom_mpesa_tz' => 'tz-mpesa-v1', 'mtn_momo_gh' => 'gh-mtn-momo-v1', 'kopokopo_buygoods_ke' => 'ke-kopokopo-v1', 'mtn_momopay_ug' => 'ug-mtn-momopay-v1'],
+    'parser_versions' => ['vodacom_mpesa_tz' => 'tz-mpesa-v1', 'mtn_momo_gh' => 'gh-mtn-momo-v1', 'kopokopo_buygoods_ke' => 'ke-kopokopo-v1', 'mtn_momopay_ug' => 'ug-mtn-momopay-v1', 'mtn_momo_rw' => 'rw-mtn-momo-v1'],
     // Ghana MoMo: customer-submitted transaction IDs are checked against phone receipts (flag only, 18 Nov 2026).
     'claim_check_grace_minutes' => 30,
-    'subsidiary_platforms' => [6 => 2],
+    // Primary market → its subsidiary site, mirroring subsidiary_trials.pairs: TZ exotic-tz.net (6) → Tanzania (2);
+    // Rwanda exoticrw.com (27) → exoticrwanda.com (9), Ian 2 Dec 2026.
+    'subsidiary_platforms' => [6 => 2, 27 => 9],
 ];

@@ -23,8 +23,9 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--archive", type=Path)
     # GH builds the Ghana MTN MoMo filter (exotic-gh-v1) and Ghana receiving-number checks;
-    # UG builds the Uganda MTN MoMoPay Till filter (exotic-ug-v1) and Uganda receiving-number checks.
-    parser.add_argument("--country", choices=("TZ", "GH", "UG"), default="TZ")
+    # UG builds the Uganda MTN MoMoPay Till filter (exotic-ug-v1) and Uganda receiving-number checks;
+    # RW builds the Rwanda MTN MoMo wallet filter (exotic-rw-v1) and Rwanda receiving-number checks.
+    parser.add_argument("--country", choices=("TZ", "GH", "UG", "RW"), default="TZ")
     args = parser.parse_args()
     if args.destination.exists():
         raise SystemExit("Use a new empty build destination; existing directories are preserved.")
@@ -68,6 +69,17 @@ def main():
         replace(receiver / "CollectionCaptureSettings.kt", '"Verified Tanzania SIM values and cursor required"', '"Verified Uganda SIM values and cursor required"')
         manifest["version_name"] = manifest["version_name"] + "-ug"
         manifest["country"] = "UG"
+    if args.country == "RW":
+        receiver = java / "modules/receiver"
+        shutil.copy2(HERE / "src/rw/PaymentOnlyPolicy.java", receiver / "PaymentOnlyPolicy.java")
+        replace(receiver / "PaymentCaptureState.kt", 'if (digits.startsWith("0") && digits.length == 10) digits = "255" + digits.drop(1)',
+                'if (digits.startsWith("0") && digits.length == 10) digits = "250" + digits.drop(1)')
+        replace(receiver / "PaymentCaptureState.kt", 'return digits.takeIf { it.matches(Regex("255[67][0-9]{8}")) }',
+                'return digits.takeIf { it.matches(Regex("2507[2389][0-9]{7}")) }')
+        replace(receiver / "CollectionCaptureSettings.kt", 'recipient.matches(Regex("255[67][0-9]{8}"))', 'recipient.matches(Regex("2507[2389][0-9]{7}"))')
+        replace(receiver / "CollectionCaptureSettings.kt", '"Verified Tanzania SIM values and cursor required"', '"Verified Rwanda SIM values and cursor required"')
+        manifest["version_name"] = manifest["version_name"] + "-rw"
+        manifest["country"] = "RW"
     build = root / "app/build.gradle"
     replace(build, "    id 'com.google.gms.google-services'\n", "")
     replace(build, 'applicationId "me.capcom.smsgateway"', 'applicationId "com.exotic.paymentcapture"')

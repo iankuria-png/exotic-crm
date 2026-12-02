@@ -40,7 +40,7 @@ class CollectionReceiptService
                     DB::table('collection_audit')->insertOrIgnore(['receipt_id' => null, 'account_id' => $account->id, 'actor_id' => null,
                         'action' => 'reversal_revoked_flagged', 'context' => json_encode(['event_id' => $event->id, 'reference' => $observation['reference'] ?? null]),
                         'dedupe_key' => 'reversal-revoked:'.$event->id, 'created_at' => now()]);
-                } elseif ($parser instanceof GhMtnMomoParser || $parser instanceof UgMtnMomoPayParser ? $parser->looksLikeCredit($event->normalized['message'] ?? '')
+                } elseif ($parser instanceof GhMtnMomoParser || $parser instanceof UgMtnMomoPayParser || $parser instanceof RwMtnMomoParser ? $parser->looksLikeCredit($event->normalized['message'] ?? '')
                     : preg_match('/^\S+\s+(?:confirmed|imethibitishwa).*?(?:received|Umepokea|Receive)/is', $event->normalized['message'] ?? '')) {
                     $account->update(['suspended_at' => now(), 'suspension_reason' => 'receiving_parser_drift']);
                 }
@@ -104,7 +104,7 @@ class CollectionReceiptService
                     $conflicts[] = 'account_currency_conflict';
                 }
                 if (! empty($observation['payer_identity'])) {
-                    // Provider-stated payer identity (Ghana MoMo wallet name) keys learning and reviewed payer links.
+                    // Provider-stated payer identity (Ghana MoMo wallet name; Rwanda name + masked number suffix) keys learning and reviewed payer links.
                     $identity = app(CollectionPrivacy::class)->fingerprint($observation['payer_identity']);
                     if ($receipt->payer_fingerprint && ! hash_equals($receipt->payer_fingerprint, $identity)) {
                         $conflicts[] = 'payer_identity_conflict';

@@ -14,21 +14,23 @@ class CollectionParserRegistry
         'vodacom_mpesa_tz' => ['country' => 'TZ', 'parser' => TzMpesaParser::class, 'currency' => 'TZS', 'filter' => 'exotic-tz-v1'],
         'mtn_momo_gh' => ['country' => 'GH', 'parser' => GhMtnMomoParser::class, 'currency' => 'GHS', 'filter' => 'exotic-gh-v1'],
         'mtn_momopay_ug' => ['country' => 'UG', 'parser' => UgMtnMomoPayParser::class, 'currency' => 'UGX', 'filter' => 'exotic-ug-v1'],
+        'mtn_momo_rw' => ['country' => 'RW', 'parser' => RwMtnMomoParser::class, 'currency' => 'RWF', 'filter' => 'exotic-rw-v1'],
     ];
 
-    public function forAccount(CollectionAccount $account): TzMpesaParser|GhMtnMomoParser|UgMtnMomoPayParser|null
+    public function forAccount(CollectionAccount $account): TzMpesaParser|GhMtnMomoParser|UgMtnMomoPayParser|RwMtnMomoParser|null
     {
         $provider = self::PROVIDERS[$account->provider_key] ?? null;
 
         return $provider && $provider['country'] === $account->country ? app($provider['parser']) : null;
     }
 
-    public function forSender(string $sender): TzMpesaParser|GhMtnMomoParser|UgMtnMomoPayParser|null
+    public function forSender(string $sender): TzMpesaParser|GhMtnMomoParser|UgMtnMomoPayParser|RwMtnMomoParser|null
     {
         return match ($sender) {
             'M-PESA' => app(TzMpesaParser::class),
             GhMtnMomoParser::SENDER => app(GhMtnMomoParser::class),
             UgMtnMomoPayParser::SENDER => app(UgMtnMomoPayParser::class),
+            RwMtnMomoParser::SENDER => app(RwMtnMomoParser::class),
             default => null,
         };
     }
@@ -66,6 +68,7 @@ class CollectionParserRegistry
             'GH' => app(GhMtnMomoParser::class)->phone($phone),
             'KE' => app(\App\Services\Collections\Kopokopo\KopokopoReceiptParser::class)->phone($phone),
             'UG' => app(UgMtnMomoPayParser::class)->phone($phone),
+            'RW' => app(RwMtnMomoParser::class)->phone($phone),
             default => app(CollectionPrivacy::class)->tzPhone($phone),
         };
     }
@@ -77,6 +80,9 @@ class CollectionParserRegistry
 
         if (str_starts_with($digits, '256')) {
             return $this->phone('UG', $phone);
+        }
+        if (str_starts_with($digits, '250') && strlen($digits) === 12) {
+            return $this->phone('RW', $phone);
         }
         if (str_starts_with($digits, '254')) {
             return $this->phone('KE', $phone);
