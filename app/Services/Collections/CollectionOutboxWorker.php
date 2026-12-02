@@ -103,11 +103,17 @@ class CollectionOutboxWorker
 
     private function salesBenefits(string $id): void
     {
+        // The receiving claim remains locked through this new benefit; no automatic retry of external effects.
+        DB::transaction(fn () => $this->salesBenefitsUnderClaim($id), 1);
+    }
+
+    private function salesBenefitsUnderClaim(string $id): void
+    {
         $item = \App\Models\Collections\CollectionSalesItem::findOrFail($id);
         if ($item->state !== 'confirmed' || ! $item->verified_at) {
             throw new CollectionException('sale_benefits_not_ready');
         }
-        app(CollectionGate::class)->assertFunds($item->session->receipt);
+        app(CollectionGate::class)->assertFunds($item->session->receipt, CollectionManualRecoveryContext::forSale($item));
         app(CollectionWriterGuard::class)->ownedSale($item, function () use ($item) {
             $system = \App\Models\ContentMonetizationSystemSetting::find(1);
             $settings = \App\Models\ContentMonetizationSetting::where('platform_id', $item->session->platform_id)->first();
@@ -124,15 +130,27 @@ class CollectionOutboxWorker
 
     private function salesTrial(string $id): void
     {
+        // The receiving claim remains locked through this new benefit; no automatic retry of external effects.
+        DB::transaction(fn () => $this->salesTrialUnderClaim($id), 1);
+    }
+
+    private function salesTrialUnderClaim(string $id): void
+    {
         $item = \App\Models\Collections\CollectionSalesItem::findOrFail($id);
         if ($item->state !== 'confirmed' || ! $item->verified_at) {
             throw new CollectionException('primary_sale_not_confirmed');
         }
-        app(CollectionGate::class)->assertFunds($item->session->receipt);
+        app(CollectionGate::class)->assertFunds($item->session->receipt, CollectionManualRecoveryContext::forSale($item));
         app(\App\Services\SubsidiaryTrialService::class)->activateIfPending(\App\Models\Deal::findOrFail($item->deal_id));
     }
 
     private function benefits(string $id): void
+    {
+        // The receiving claim remains locked through this new benefit; no automatic retry of external effects.
+        DB::transaction(fn () => $this->benefitsUnderClaim($id), 1);
+    }
+
+    private function benefitsUnderClaim(string $id): void
     {
         $a = CollectionAllocation::with('payment')->findOrFail($id);
         if (in_array($a->state, ['corrected', 'unassigned']) || $a->effects()->whereNotNull('correction_id')->exists()) {
@@ -141,6 +159,10 @@ class CollectionOutboxWorker
         if (! $a->payment?->deal_id || ! in_array($a->receipt->funds_state, ['observed', 'statement_verified']) || $a->receipt->conflicts) {
             throw new CollectionException('benefits_not_ready');
         }
+        if ($a->decision_source === 'automatic' && ! data_get($a->receipt->account->policy, 'automation_enabled', false)) {
+            throw new CollectionException('automatic_activation_paused');
+        }
+        app(CollectionGate::class)->assertFunds($a->receipt, CollectionManualRecoveryContext::forAllocation($a));
         app(CollectionWriterGuard::class)->owned($a, function () use ($a) {
             app(\App\Jobs\GrantNewSubscriptionPass::class, ['dealId' => (int) $a->payment->deal_id])->handle(app(\App\Services\Monetization\ComplimentaryPassService::class));
         });

@@ -3,6 +3,7 @@
 return [
     // Capture may be enabled independently. Entitlement writes are released per exact site/account only.
     'capture_enabled' => (bool) env('COLLECTION_CAPTURE_ENABLED', false),
+    'receiving_recovery_enabled' => (bool) env('COLLECTION_RECEIVING_RECOVERY_ENABLED', false),
     'workspace_enabled' => (bool) env('COLLECTION_WORKSPACE_ENABLED', false),
     // TZ (6), its Tanzania subsidiary (2), and Ghana (3) run the independently verified WP receipt contract.
     // Ghana's plugin writers and theme expiry bridge were verified live on 18 Nov 2026.

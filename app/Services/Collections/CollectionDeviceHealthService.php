@@ -26,22 +26,37 @@ class CollectionDeviceHealthService
             ->from('collection_sim_bindings as b')->whereColumn('b.device_id', 'collection_devices.id')
             ->whereNull('b.valid_until')->whereNotIn('b.account_id', $allAllowed))->orderBy('label')->get();
         $accounts = CollectionAccount::whereIn('id', $accountIds)->get()->keyBy('id');
-        $rows = $devices->map(function ($device) use ($bindings, $accounts) {
+        $rows = $devices->map(function ($device) use ($bindings, $accounts, $actor) {
             $linked = $bindings->where('device_id', $device->id)->pluck('account_id')->unique();
             $health = $this->inspect($device);
+            $nativeState = $health['state'];
             if ($linked->contains(fn ($id) => $accounts->get($id)?->suspended_at)) {
                 $health['state'] = 'account_review';
                 $health['capture_ready'] = false;
             }
 
+            $recovery = app(CollectionReceivingRecoveryService::class);
+            $incidents = $linked->flatMap(fn ($id) => $recovery->active($id))->unique('id');
+            $permits = $linked->mapWithKeys(fn ($id) => [$id => $recovery->manualPermit($accounts->get($id))]);
+            $manual = $permits->filter()->isNotEmpty() && $linked->every(fn ($id) => ! $accounts->get($id)?->suspended_at || $permits->get($id));
+            $diagnosis = $linked->map(fn ($id) => $accounts->get($id)?->suspension_reason)->concat($incidents->pluck('reason'))->filter()
+                ->sortByDesc(fn ($reason) => $recovery->severity($reason))->first() ?? $nativeState;
+            $details = ['connection_state' => $device->last_seen_at && $device->last_seen_at->between(now()->subSeconds($this->freshnessSeconds()), now()->addSeconds(30)) ? 'connected' : 'stale',
+                'capture_state' => $nativeState, 'diagnosis' => $diagnosis, 'manual_processing_available' => $manual,
+                'manual_until' => $manual ? $permits->filter()->map(fn ($p) => $p['until'])->min()?->toIso8601String() : null,
+                'last_receipt_at' => CollectionEvent::where('device_id', $device->id)->where('event_kind', 'sms:received')->where('state', 'parsed')->max('ingested_at'),
+                'incidents' => $incidents->map(fn ($r) => $recovery->present($r, $actor, $r->device_id ? $nativeState : 'account_review'))->values()->all(),
+                'recovery_enabled' => $recovery->enabled()];
+
             return ['id' => $device->id, 'label' => $device->label, 'account_labels' => $linked->map(fn ($id) => $accounts->get($id)?->label)->filter()->values()->all(),
-                ...$health];
+                ...$health, ...$details];
         })->all();
         foreach ($accounts as $account) {
             if ($account->provider_key === \App\Services\Collections\Kopokopo\KopokopoFeedService::PROVIDER) {
                 $feed = \App\Models\Collections\CollectionProviderFeed::where('account_id', $account->id)->first();
                 $health = $feed ? app(\App\Services\Collections\Kopokopo\KopokopoFeedService::class)->health($feed) : ['state' => 'not_enrolled', 'capture_ready' => false, 'source' => 'kopokopo'];
                 $rows[] = ['id' => $feed?->id, 'label' => $account->label, 'account_labels' => [$account->label], ...$health];
+
                 continue;
             }
             if (! $bindings->contains('account_id', $account->id)) {
@@ -111,7 +126,7 @@ class CollectionDeviceHealthService
             && $observed->gte(now()->subSeconds($this->freshnessSeconds())) && $observed->lte(now()->addSeconds(30));
     }
 
-    private function measuredBindingsMatch(CollectionDevice $device, array $capture): bool
+    public function measuredBindingsMatch(CollectionDevice $device, array $capture, bool $current = false): bool
     {
         $identity = app(CollectionSimIdentityService::class);
         if ($identity->mode($device) === 'iccid_v1') {
@@ -120,7 +135,7 @@ class CollectionDeviceHealthService
         if ($identity->mode($device) !== 'android_subscription_v1' || ! is_array($capture['simBindings'] ?? null)) {
             return false;
         }
-        $bindings = DB::table('collection_sim_bindings')->where('device_id', $device->id)->whereNull('valid_until')->get();
+        $bindings = CollectionReceivingCurrentRead::read(fn () => CollectionReceivingCurrentRead::query(DB::table('collection_sim_bindings')->where('device_id', $device->id)->whereNull('valid_until')->orderBy('id'), $current)->get());
         if ($bindings->isEmpty()) {
             return false;
         }

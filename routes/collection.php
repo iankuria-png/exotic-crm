@@ -47,6 +47,9 @@ Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.imper
         Route::get('claim-checks', [\App\Http\Controllers\CRM\CollectionClaimCheckController::class, 'index']);
         Route::get('arrivals', [CollectionPaymentController::class, 'arrivals']);
         Route::get('device-health', [CollectionPaymentController::class, 'deviceHealth']);
+        Route::post('receiving-incidents/{incident}/dismiss', [\App\Http\Controllers\CRM\CollectionReceivingRecoveryController::class, 'dismiss'])->whereUuid('incident');
+        Route::post('receiving-incidents/{incident}/recovery-preview', [\App\Http\Controllers\CRM\CollectionReceivingRecoveryController::class, 'preview'])->whereUuid('incident');
+        Route::post('receiving-incidents/{incident}/recover', [\App\Http\Controllers\CRM\CollectionReceivingRecoveryController::class, 'recover'])->whereUuid('incident');
         Route::get('accounts/{account}/package-rule-evidence', [CollectionPaymentController::class, 'packageRuleEvidence']);
         Route::get('receipts/{receipt}/subsidiary', [\App\Http\Controllers\CRM\CollectionSubsidiaryController::class, 'show'])->whereNumber('receipt');
         Route::get('receipts/{receipt}/subsidiary/subsidiary-trial-targets', [\App\Http\Controllers\CRM\CollectionSubsidiaryController::class, 'targets'])->whereNumber('receipt');

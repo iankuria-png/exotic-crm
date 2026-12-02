@@ -89,7 +89,7 @@ class CollectionSettlementService
             $this->entry($account, $row['receipt_id'] ?? null, $row['currency'], $row['kind'], $row['amount_minor'], $row['evidence_reference'],
                 $row['artifact_sha256'], $key, $actor->id, $row['posted_at']);
             if ($row['kind'] === 'reversal') {
-                $account->update(['suspended_at' => now(), 'suspension_reason' => 'finance_reversal_recorded']);
+                app(CollectionReceivingRecoveryService::class)->signal($account, 'finance_reversal_recorded');
                 $receipt->update(['funds_state' => 'reversed', 'decision_state' => 'needs_review', 'version' => $receipt->version + 1]);
                 app(CollectionPurchaseService::class)->audit($receipt, $actor->id, 'finance_reversal_recorded', ['evidence_reference' => $row['evidence_reference']], $key);
             }

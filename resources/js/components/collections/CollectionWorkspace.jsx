@@ -78,7 +78,7 @@ export function CollectionArrivalBadge() {
         if (arrivals.data?.cursor) api.post('/crm/collections/arrivals/read', { cursor: arrivals.data.cursor }).then(() => client.invalidateQueries({ queryKey: ['collection-arrivals'] })).catch(() => {});
     }} aria-label={`Incoming payments: ${arrivals.data?.unread_receipts || 0} unread${arrivals.isError ? ', status unavailable' : arrivals.data?.device_needs_attention ? ', receiving connection needs attention' : ''}`}>
         Incoming payments <span className="ml-1 rounded bg-teal-50 px-1.5 py-0.5 text-teal-800">{arrivals.isError ? 'Status unavailable' : arrivals.data?.unread_receipts || 0}</span>
-        {!!arrivals.data?.device_needs_attention && <span className="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-amber-950">{arrivals.data?.device_attention === 'wallet' ? 'Wallet needs review' : 'Phone needs attention'}</span>}
+        {!!arrivals.data?.device_needs_attention && <span className="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-amber-950">{arrivals.data.device_needs_attention} receiving {arrivals.data.device_needs_attention === 1 ? 'alert' : 'alerts'}</span>}
     </Link>;
 }
 

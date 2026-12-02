@@ -1,0 +1,193 @@
+{
+  "base_commit": "c268c879ab2e0ca1802b9fcb2769a804c927bc9b",
+  "shared_head": "19c67e2ec6d58b61df2113301be76d45cc4ac333",
+  "application_paths": 32,
+  "deployment": "Source shipping authorized; production pull, migration and enablement pending",
+  "files": [
+    {
+      "path": "app/Services/Collections/CollectionDeviceHealthService.php",
+      "sha256": "ebc9b6bf59139909ace2cf88b4ca778d28e45dabb015e0debccf686598b868cf",
+      "base_sha256": "3fa3386b77dd5401e1556b072263162346787f5b96855f0d61ebda3ba3af8278"
+    },
+    {
+      "path": "app/Services/Collections/CollectionApprovalService.php",
+      "sha256": "1284587d0a47456a191c5b836756950dc17135612b658dcd7effcc13cb714f8f",
+      "base_sha256": "83c000b17eddc27e531dd325f1b5b19be4e0487283c3515ce964b361d31ca865"
+    },
+    {
+      "path": "app/Services/Collections/CollectionPurchaseService.php",
+      "sha256": "b81d4daf1c5ad6e9b411e8b2be1180e7b844a9fe670e3a9c1a5b580f1f78e805",
+      "base_sha256": "b80ec9bcfeb0c32fdd05f6e39645ec3850a8e6fc363076981a7bca61cbc33899"
+    },
+    {
+      "path": "app/Services/Collections/CollectionGate.php",
+      "sha256": "e9af06e7b72b04fe1bbf71875f5066527251c02d6511637d92eceaa485ae2dbc",
+      "base_sha256": "a5a8aa28bb5564039e63645a9fbfd152739b2e4fbac6397cd003591e8694faf4"
+    },
+    {
+      "path": "app/Services/Collections/CollectionOutboxWorker.php",
+      "sha256": "a0d3707b9f53febfd26c2051a4745f33e8c4bdb8e6cc1a59007cb8e5c0fec790",
+      "base_sha256": "154aed9f43c41f2c9a95db90fe0e70f84587fc283e1cb972c06dc1b038df38aa"
+    },
+    {
+      "path": "app/Services/Collections/CollectionSubsidiaryFulfillmentService.php",
+      "sha256": "5ec12b1caa27ffe12b8cabb3fa8898b286f0810366e5879c540cf2cf6228905b",
+      "base_sha256": "26ce70837b29f4555150a7a805c10f3229a6cce60b21413572e3d505273af66b"
+    },
+    {
+      "path": "app/Services/Collections/CollectionReceiptService.php",
+      "sha256": "4722af0a4218e44b52b812c0923b54fa7666bedfab451cf0affb28e960a0b67d",
+      "base_sha256": "e1b4fc85209bab09dde04cd6e499fce1198f288c3e12e288d6d13912b868bb1e"
+    },
+    {
+      "path": "app/Services/Collections/CollectionSalesService.php",
+      "sha256": "0e038b2103d4d7a57ee6919f4a67f67c03c4fc1717d6fac3e9c2fd20f5ea172e",
+      "base_sha256": "2c63d2f6442bbf323e28dd0c4cfe2cf92c199510d6b9e658efecd9f61a1079c6"
+    },
+    {
+      "path": "app/Services/Collections/CollectionIngestService.php",
+      "sha256": "7804faf6f1a11b0ffa16f609ba4fb38cb71b85f1638495053e27b0925a761147",
+      "base_sha256": "c3b4b2810ebe3cc8d7b92f02ab2d8a910f86f8fa7991b6d7c23178457e524ba9"
+    },
+    {
+      "path": "app/Services/Collections/CollectionSalesFulfillmentService.php",
+      "sha256": "e8754682aa927de474120b2e4d18c85880991abdf2e9dd7eef745c6af4ba543e",
+      "base_sha256": "33ec20a17ec62f892d906ba020dbe9268604e886cb6ff97dddd20f48fe5a2724"
+    },
+    {
+      "path": "app/Services/Collections/CollectionFulfillmentService.php",
+      "sha256": "1867e76efcd834a79894d282d641e5874d82b03e2e82caa3aae88f413e7fe008",
+      "base_sha256": "4236102b37f3c8bcc5336f94d5f47e4ab26199d7cad362cc942e7d4dddfc8471"
+    },
+    {
+      "path": "app/Services/Collections/CollectionSettlementService.php",
+      "sha256": "dd147a37216e2df837f967fabfa0fa54212136552c54de76f5590acd7c3781f4",
+      "base_sha256": "3d4f6b0aefe6a501fa69b5e676f53409dab065b08f2217823b852d1bc8dcd913"
+    },
+    {
+      "path": "routes/collection.php",
+      "sha256": "288264424fe58dd5703b7aba771616918c2612e5649fdb3b35d4657d68cbf03a",
+      "base_sha256": "fe8a442f8b7ed907f3c181be6ef889678fcf87bbae0ad1af86853c61a4389774"
+    },
+    {
+      "path": "config/collection.php",
+      "sha256": "feefd15b7c3a1f9e0150a7e60af59a98907f89852160e53abe29ee97160ae10b",
+      "base_sha256": "4783b568eb10f4d36e4e7c47c92a07ec7ec993bf95273f878875ccae5158d94a"
+    },
+    {
+      "path": "app/Http/Controllers/CRM/CollectionPaymentController.php",
+      "sha256": "837386274a9e82de7acce12e98a17219202ec2e0e99677e9a51b4ce7aa273e1b",
+      "base_sha256": "0cfdf084c8e4fa3706d14393ea6caa3f9b12d742f950afae8041612594828e20"
+    },
+    {
+      "path": "resources/js/components/collections/CollectionDeviceHealthPanel.jsx",
+      "sha256": "f59f781a4992cd05a72ffdf4650f92b30a0dd520229cef670a7537eb47292045",
+      "base_sha256": "610c4a6adebfe18b54eef54aa3202daa50e9d83798b71bf60e26c68ed274afb7"
+    },
+    {
+      "path": "resources/js/components/collections/CollectionWorkspace.jsx",
+      "sha256": "d557c03dc55f4f2f72e91070d18426e0827f43f702ff3225bce6861527351c41",
+      "base_sha256": "e93ceb8bc1dd2575e1e2c57fff3490eea4173900ff84d883809ffd358dc4ab47"
+    },
+    {
+      "path": "app/Services/Collections/CollectionReceivingCurrentRead.php",
+      "sha256": "bbc338d00db9d8396e20a1d17b19495ec8b93d20b187ec0285b4ee97bb2ddf55",
+      "base_sha256": null
+    },
+    {
+      "path": "database/migrations/2026_12_02_180000_create_collection_receiving_incidents.php",
+      "sha256": "89cb3d454397e0a498c76ad49fc24660b9de694df4b964b2e51490e46ed8f8cf",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Models/Collections/CollectionReceivingIncident.php",
+      "sha256": "dd0bc5f4aa7ac547e055711283aad50110666e4b2306a8b3e2ee20550d765b82",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Models/Collections/CollectionReceivingNoticeDismissal.php",
+      "sha256": "48da8c148edae61076898dc762946ff1b9ece695f68c20eb171ccd5652a70a5e",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Models/Collections/CollectionReceivingOperationAuthorization.php",
+      "sha256": "07b836ced8bd46f5186626b706b1081e5efad366d160b791049bb05649fdc12b",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Services/Collections/CollectionReceivingRecoveryService.php",
+      "sha256": "1163766b2129f7a3db3a1cbbe341163b93f0aa509d0d51e3f4b765d2967f68db",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Services/Collections/CollectionManualRecoveryContext.php",
+      "sha256": "878771612d10b72058f00ec1c003d1e77b6401bfc94924fa962e486fbd2b6c3a",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Http/Controllers/CRM/CollectionReceivingRecoveryController.php",
+      "sha256": "2b01bdb38a91833da61b4b7e12b28c436e3fb9c918866a89dd262d245791c79d",
+      "base_sha256": null
+    },
+    {
+      "path": "app/Console/Commands/BackfillCollectionReceivingIncidents.php",
+      "sha256": "c76302884fb0fbea5675a0359b818639c78a9bd656c4318467a7f932d3dcdfd6",
+      "base_sha256": null
+    },
+    {
+      "path": "resources/js/components/collections/receivingCopy.js",
+      "sha256": "75be915ddf0a5cb575603168968c3193c733d3fef9fd0ab7a8bb6bae4620648e",
+      "base_sha256": null
+    },
+    {
+      "path": "resources/js/components/collections/CollectionReceivingReviewDialog.jsx",
+      "sha256": "99e4222831df8f045314d9d980bee906266056db9241d826c29a5d19913564bf",
+      "base_sha256": null
+    },
+    {
+      "path": "tests/Feature/Collections/CollectionReceivingRecoveryTest.php",
+      "sha256": "2f658976f5ebea6b3540f7153b3727ff38ddcbfb2194ad67ce7094daab4fe1e1",
+      "base_sha256": null
+    },
+    {
+      "path": "tests/browser/collection-receiving-recovery.spec.js",
+      "sha256": "55c3869593208c80ee9e154cccffd7e28fcaf322d3d5c31d538834f711a32dc1",
+      "base_sha256": null
+    },
+    {
+      "path": "tests/browser/fixtures/collection-receiving-recovery.html",
+      "sha256": "ad3ee260f908ddd90614c2cd06929764d6b6ec53a33282645805d7702b44779b",
+      "base_sha256": null
+    },
+    {
+      "path": "tests/browser/fixtures/collection-receiving-recovery.jsx",
+      "sha256": "7064e211005cf30164a3c40acd5d587d81ac0c7149e7e9e4941af9d35fd103de",
+      "base_sha256": null
+    },
+    {
+      "path": "public/build/assets/app-CKDIb_QY.js",
+      "sha256": "0ccab9fb355f559155668588eaf45b604234dcd482840b552d23abe2f8980ac1"
+    },
+    {
+      "path": "public/build/assets/app-YljhsZ5g.css",
+      "sha256": "40b0edc4e04c143b7e7759afa3fc64f5fff1bf23ca6cfffd8bbf04bbb322eaca"
+    },
+    {
+      "path": "public/build/assets/layers-2x-Bpkbi35X.png",
+      "sha256": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf"
+    },
+    {
+      "path": "public/build/assets/layers-BWBAp2CZ.png",
+      "sha256": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6"
+    },
+    {
+      "path": "public/build/assets/marker-icon-hN30_KVU.png",
+      "sha256": "574c3a5cca85f4114085b6841596d62f00d7c892c7b03f28cbfa301deb1dc437"
+    },
+    {
+      "path": "public/build/manifest.json",
+      "sha256": "da0093173081451a5ba316f397ff42af53508da9f14e4fc5cf8719aee5c7c979"
+    }
+  ],
+  "ship_date": "2026-12-03"
+}

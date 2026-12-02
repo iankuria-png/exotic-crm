@@ -226,6 +226,7 @@ class CollectionSalesFulfillmentService
                             'client_id' => $client->id, 'deal_id' => $deal->id, 'operation_key' => (string) Str::uuid(), 'state' => 'prepared',
                             'amount_minor' => $p['amount_minor'], 'purchase' => $p, 'expected_site' => $snapshots[$client->id],
                             'subsidiary' => $row['subsidiary_trial'] ? app(CollectionSalesSubsidiaryAdapter::class)->validate($r, $actor, $p, $input['items'][$row['position'] - 1]['subsidiary_trial']) : null]);
+                        CollectionManualRecoveryContext::bind($item, $actor);
                         if (! empty($row['price_amended'])) {
                             app(CollectionPurchaseService::class)->audit($r, $actor->id, 'receipt_discount_approved',
                                 ['item_id' => $item->id, 'deal_id' => $deal->id, 'saved_intent_id' => $row['saved_intent_id'],
@@ -329,7 +330,7 @@ class CollectionSalesFulfillmentService
                     throw new CollectionException('sale_not_eligible_for_retry');
                 }
                 $sales->present($session, $actor);
-                app(CollectionGate::class)->assertFunds($session->receipt);
+                app(CollectionGate::class)->assertFunds($session->receipt, CollectionManualRecoveryContext::forSale($row));
                 if (! in_array($session->account_id, config('collection_sales.verified_accounts', []), true)
                     || ! in_array((int) $session->platform_id, config('collection_sales.verified_platforms', []), true)) {
                     throw new CollectionException('manual_activation_connection_required', 503);
@@ -373,7 +374,7 @@ class CollectionSalesFulfillmentService
                 $actor = User::findOrFail($session->actor_id);
                 abort_unless($actor->isActive(), 403);
                 app(CollectionSalesService::class)->present($session, $actor);
-                app(CollectionGate::class)->assertFunds($session->receipt);
+                app(CollectionGate::class)->assertFunds($session->receipt, CollectionManualRecoveryContext::forSale($row));
                 $this->assertItemTerms($row, $actor);
                 if (! in_array($session->account_id, config('collection_sales.verified_accounts', []), true)
                     || ! in_array((int) $session->platform_id, config('collection_sales.verified_platforms', []), true)) {
@@ -404,6 +405,7 @@ class CollectionSalesFulfillmentService
                 if (empty($read['operation']) && $dispatch) {
                     $remaining();
                     $target = $item->expected_site['target'];
+                    app(CollectionGate::class)->assertFunds($item->session->receipt, CollectionManualRecoveryContext::forSale($item));
                     $sync->applySubscriptionOperation($p['wp_post_id'], ['operation_id' => $item->operation_key, 'wp_user_id' => $p['wp_user_id'],
                         'expected_fingerprint' => $target['expected_fingerprint'], 'target_expiry' => $target['target_expiry'],
                         'product_type' => $p['tier'], 'crm_deal_id' => $item->deal_id], min(15, $remaining()));

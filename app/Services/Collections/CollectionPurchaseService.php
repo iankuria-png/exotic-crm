@@ -178,7 +178,7 @@ class CollectionPurchaseService
             if (CollectionAllocation::where('receipt_id', $r->id)->exists()) {
                 throw new CollectionException('receipt_already_allocated');
             }
-            app(CollectionGate::class)->assertFunds($r);
+            app(CollectionGate::class)->assertFunds($r, CollectionManualRecoveryContext::staffPreview($actor, $r));
             $client = Client::lockForUpdate()->findOrFail($input['client_id']);
             $existing = CollectionPurchaseIntent::where('account_id', $account->id)->where('provider_reference', $r->reference_norm)
                 ->whereNull('revoked_at')->lockForUpdate()->get();

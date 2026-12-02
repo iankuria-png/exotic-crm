@@ -40,7 +40,7 @@ class CollectionSalesService
     public function preview(CollectionReceipt $receipt, User $actor, array $input): array
     {
         app(CollectionAccessService::class)->receipt($actor, $receipt->id);
-        app(CollectionGate::class)->assertFunds($receipt);
+        app(CollectionGate::class)->assertFunds($receipt, CollectionManualRecoveryContext::staffPreview($actor, $receipt));
         if ((int) $input['receipt_version'] !== $receipt->version) {
             throw new CollectionException('receipt_version_changed');
         }

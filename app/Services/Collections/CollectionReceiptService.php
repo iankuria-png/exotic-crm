@@ -42,7 +42,7 @@ class CollectionReceiptService
                         'dedupe_key' => 'reversal-revoked:'.$event->id, 'created_at' => now()]);
                 } elseif ($parser instanceof GhMtnMomoParser || $parser instanceof UgMtnMomoPayParser || $parser instanceof RwMtnMomoParser ? $parser->looksLikeCredit($event->normalized['message'] ?? '')
                     : preg_match('/^\S+\s+(?:confirmed|imethibitishwa).*?(?:received|Umepokea|Receive)/is', $event->normalized['message'] ?? '')) {
-                    $account->update(['suspended_at' => now(), 'suspension_reason' => 'receiving_parser_drift']);
+                    app(CollectionReceivingRecoveryService::class)->signal($account, 'receiving_parser_drift', null, $event);
                 }
 
                 return null;

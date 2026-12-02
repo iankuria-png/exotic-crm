@@ -369,6 +369,7 @@ class CollectionPaymentController extends Controller
 
         return response()->json(['unread_receipts' => (clone $events)->count('id'), 'cursor' => $max,
             'device_needs_attention' => $health['needs_attention'],
+            'receiving_alerts' => collect($health['devices'])->filter(fn ($d) => ! $d['capture_ready'])->map(fn ($d) => ['label' => $d['label'], 'diagnosis' => $d['diagnosis'] ?? $d['state'], 'manual_processing_available' => $d['manual_processing_available'] ?? false])->values()->all(),
             'device_attention' => collect($health['devices'])->contains(fn ($d) => ($d['state'] ?? null) === 'account_review') ? 'wallet' : ($health['needs_attention'] ? 'phone' : null),
             'last_contact_at' => collect($health['devices'])->pluck('last_contact_at')->filter()->max()]);
     }

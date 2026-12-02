@@ -91,7 +91,7 @@ class CollectionIngestService
                     $cards = collect($data['payload']['simCards'] ?? [])->where('simNumber', $binding->sim_number);
                     $card = $cards->count() === 1 ? $cards->first() : [];
                     if (! app(CollectionSimIdentityService::class)->inventoryMatches($device, $binding, $card)) {
-                        $reason = 'sim_inventory_changed';
+                        $reason = app(CollectionReceivingRecoveryService::class)->enabled() && ($data['payload']['simCards'] ?? null) === [] ? 'sim_inventory_unavailable' : 'sim_inventory_changed';
                         $this->suspendDeviceAccounts($device, $reason);
                     }
                 }
@@ -106,7 +106,7 @@ class CollectionIngestService
                     foreach ($bindings as $binding) {
                         $card = $cards->where('simNumber', $binding->sim_number);
                         if ($card->count() !== 1 || ! app(CollectionSimIdentityService::class)->inventoryMatches($device, $binding, $card->first())) {
-                            $reason = 'sim_inventory_changed';
+                            $reason = app(CollectionReceivingRecoveryService::class)->enabled() && data_get($data, 'payload.capture.simBindings') === [] ? 'sim_inventory_unavailable' : 'sim_inventory_changed';
                             $this->suspendDeviceAccounts($device, $reason);
                         }
                     }
@@ -123,6 +123,10 @@ class CollectionIngestService
             if (! $reason && $data['event'] === 'sms:received') {
                 $this->outbox('parse', (string) $event->id, 'parse:'.$event->id);
             }
+            if ($event->source_kind === 'live' && in_array($reason, ['sim_inventory_changed', 'sim_inventory_unavailable', 'sim_or_recipient_mismatch'], true)) {
+                app(CollectionReceivingRecoveryService::class)->signalDevice($device, $reason, $event);
+            }
+            app(CollectionReceivingRecoveryService::class)->observe($device, $event);
             $device->update(['last_seen_at' => now()]);
 
             return ['status' => $reason ? 'quarantined' : 'accepted', 'event_id' => $event->id];
@@ -141,7 +145,6 @@ class CollectionIngestService
 
     private function suspendDeviceAccounts(CollectionDevice $device, string $reason): void
     {
-        CollectionAccount::whereIn('id', DB::table('collection_sim_bindings')->where('device_id', $device->id)->whereNull('valid_until')->select('account_id'))
-            ->update(['suspended_at' => now(), 'suspension_reason' => $reason]);
+        app(CollectionReceivingRecoveryService::class)->signalDevice($device, $reason);
     }
 }

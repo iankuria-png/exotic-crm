@@ -1,39 +1,94 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import { eat, Icon, primaryButton, secondaryButton, quietButton } from './collectionUi';
+import CollectionReceivingReviewDialog from './CollectionReceivingReviewDialog';
+import { receivingCopy, receivingError } from './receivingCopy';
 
-const titles = {
-    ready: 'Receiving normally', no_recent_contact: 'No recent check-in', awaiting_check_in: 'Waiting for the first check-in',
-    capture_unverified: 'Capture needs verification', app_stopped: 'Receiving app needs to be started',
-    sms_permission_needed: 'SMS permission needs attention', filter_review: 'Payment filter needs verification',
-    sim_review: 'Receiving SIM needs verification', format_review: 'Payment message format needs review',
-    revoked: 'Phone connection has been revoked', account_review: 'Receiving account needs review', not_enrolled: 'Phone setup is incomplete',
-};
-const when = value => value ? new Date(value).toLocaleString() : 'No signed contact yet';
+const localRead = key => { try { return localStorage.getItem(key) === 'hidden'; } catch { return false; } };
+const localWrite = key => { try { localStorage.setItem(key, 'hidden'); } catch { /* Dismissal still works for this view. */ } };
+const when = value => value ? eat(value) : 'No signed contact yet';
 
-export default function CollectionDeviceHealthPanel({ platformId, compact = false }) {
-    const [expanded, setExpanded] = useState(false);
+export default function CollectionDeviceHealthPanel({ platformId }) {
     const { user } = useAuth();
-    const query = useQuery({ queryKey: ['collection-device-health', user?.id, platformId || null],
-        queryFn: async () => (await api.get('/crm/collections/device-health', { params: { platform_id: platformId || undefined } })).data,
+    const client = useQueryClient();
+    const [hidden, setHidden] = useState(new Set());
+    const [revealed, setRevealed] = useState(new Set());
+    const [review, setReview] = useState(null);
+    const [busy, setBusy] = useState('');
+    const [error, setError] = useState('');
+    const queryKey = ['collection-device-health', user?.id, platformId || null];
+    const query = useQuery({ queryKey, queryFn: async () => (await api.get('/crm/collections/device-health', { params: { platform_id: platformId || undefined } })).data,
         refetchInterval: () => document.visibilityState === 'visible' ? 10000 : false, refetchOnWindowFocus: true });
-    const mixed = query.data?.devices?.some(d => d.source === 'kopokopo');
-    if (compact && !expanded) return <section aria-label={mixed ? 'Receiving connections' : 'Receiving phone health'} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"><div><span className="font-medium text-slate-800">{mixed ? 'Receiving connections · ' : 'Office phone · '}</span><span className={query.isError || query.data?.devices?.some(d => !d.capture_ready) ? 'text-amber-900' : 'text-slate-600'}>{query.isPending ? 'Checking…' : query.isError ? 'Status unavailable' : query.data?.summary?.label || (query.data?.devices?.some(d => !d.capture_ready) ? 'Needs attention · new SMS may be delayed' : 'Receiving normally')}</span></div><button type="button" className="py-2 font-medium text-teal-800 underline" onClick={() => setExpanded(true)}>{mixed ? 'View connection details' : 'View phone details'}</button></section>;
-    return <section aria-label={mixed ? 'Receiving connections' : 'Receiving phone health'} className="mb-5 border-b border-slate-200 pb-5">
-        <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-slate-900">{mixed ? 'Receiving connections' : 'Receiving phone'}</h3>
-            <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="rounded px-2 py-2 text-sm font-medium text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50">{query.isFetching ? 'Checking…' : 'Check again'}</button></div>
-        {query.isError && <p role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">CRM could not refresh phone status. The last loaded result may be out of date. Check your connection and try again.</p>}
-        {query.isPending ? <p role="status" className="text-sm text-slate-500">Checking the office phone…</p> : query.data?.devices?.length === 0 ? <p className="text-sm text-slate-500">No receiving phone is available in your market scope. Ask an administrator to complete setup.</p> : query.data?.devices?.map((device, index) => <div key={device.id || `unenrolled-${index}`} className={`mb-3 rounded-lg border p-4 ${device.capture_ready ? 'border-teal-200 bg-teal-50' : 'border-amber-200 bg-amber-50'}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{device.label}</p><p className={`text-sm font-medium ${device.capture_ready ? 'text-teal-800' : 'text-amber-900'}`}>{device.source === 'kopokopo' ? (device.capture_ready ? 'Reconciliation current' : 'Connection needs checking') : titles[device.state] || 'Phone needs attention'}</p></div>
-            <p className="mt-1 text-xs text-slate-600">Last contact: {when(device.last_contact_at)}</p>
-            {device.source === 'kopokopo' ? <p className="mt-2 text-sm text-slate-700">{device.capture_ready ? 'Direct till reconciliation is current. Each receipt still follows its matching and review checks.' : 'Open Kenya incoming payments to review the KopoKopo connection and reconciliation.'}</p> : device.capture_ready ? <p className="mt-2 text-sm text-teal-900">CRM received a fresh signed check-in from the payment capture app. Individual payments still follow their matching and review checks.</p> : <>
-                <p className="mt-3 text-sm text-amber-950">New payment SMS may be delayed. A missed check-in can mean the phone is off, offline or the receiving app has stopped.</p>
-                <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-amber-950"><li>Charge and unlock the office phone.</li><li>Connect it to working Wi-Fi or mobile data.</li><li>Open the receiving app and start it. Allow its SMS permission and background operation.</li><li>Keep this view open until CRM confirms a fresh check-in. If it stays here, ask an administrator to check the SIM, payment filter and account setup.</li></ol>
-                {['revoked', 'account_review', 'sim_review', 'filter_review', 'format_review', 'not_enrolled'].includes(device.state) && <p className="mt-3 text-sm font-medium text-amber-950">An administrator must also resolve the setup or review issue. Restarting the phone alone will not clear it.</p>}
-            </>}
-        </div>)}
-        {compact && <button type="button" className="mb-3 py-2 text-sm font-medium text-teal-800 underline" onClick={() => setExpanded(false)}>{mixed ? 'Hide connection details' : 'Hide phone details'}</button>}
-        {query.data?.checked_at && <p className="text-xs text-slate-500">Checked {when(query.data.checked_at)} · Updates automatically while this page is open</p>}
+    useEffect(() => { setHidden(new Set()); setBusy(''); setRevealed(new Set()); setReview(null); setError(''); }, [platformId, user?.id]);
+    useEffect(() => {
+        for (const device of query.data?.devices || []) {
+            if (!device.capture_ready || !device.id) continue;
+            try { const prefix = `receiving-notice:${user?.id}:${device.id}:`; for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key); } catch { /* Storage can be unavailable. */ }
+        }
+    }, [query.data, user?.id]);
+    const invalidate = () => {
+        client.invalidateQueries({ queryKey: ['collection-device-health'] });
+        client.invalidateQueries({ queryKey: ['collection-arrivals'] });
+        client.invalidateQueries({ queryKey: ['collection-receipts'] });
+        client.invalidateQueries({ queryKey: ['collection-account-policies'] });
+    };
+    async function hide(device, incident, key) {
+        setBusy(key); setError('');
+        try {
+            if (incident) {
+                await api.post(`/crm/collections/receiving-incidents/${incident.id}/dismiss`, {
+                    expected_revision: incident.revision, expected_notice_key: incident.notice_key, health_state: incident.health_state,
+                });
+            } else localWrite(key);
+            setHidden(previous => new Set(previous).add(incident ? `${user?.id}:${key}` : key));
+            setRevealed(previous => { const next = new Set(previous); next.delete(device.id); return next; });
+            if (incident) query.refetch();
+        } catch (e) { setError(receivingError(e.response?.data?.reason)); query.refetch(); }
+        finally { setBusy(''); }
+    }
+    return <section aria-label="Receiving phone health" className="mb-5 border-b border-slate-200 pb-4">
+        <div className="mb-2 flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-slate-900">Receiving status</h3>
+            <button type="button" disabled={query.isFetching} onClick={() => query.refetch()} className={quietButton}>{query.isFetching ? 'Checking…' : 'Check again'}</button></div>
+        {query.isError && <p role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Status could not refresh. The last loaded details may be out of date. Check your connection and try again.</p>}
+        {query.isPending && <p role="status" className="py-2 text-sm text-slate-500">Checking the receiving phone…</p>}
+        {!query.isPending && query.data?.devices?.length === 0 && <p className="text-sm text-slate-600">No receiving phone is enrolled in this market. An administrator can review setup.</p>}
+        {query.data?.devices?.map((device, index) => {
+            const code = device.diagnosis || device.state;
+            const copy = receivingCopy[code] || receivingCopy.account_review;
+            const incidents = device.incidents || [];
+            // Health-only/legacy fallback keys are personal and stable during the same condition.
+            const fallbackKey = `receiving-notice:${user?.id}:${device.id || index}:${code}:${device.state === 'no_recent_contact' ? device.last_check_in_at || '' : ''}`;
+            const open = revealed.has(device.id);
+            const connected = device.connection_state === 'connected';
+            const metadata = <span className="text-xs text-slate-500">{device.label} · {connected ? 'Phone connected' : 'Connection needs checking'} · {when(device.last_contact_at)}</span>;
+            if (device.source === 'kopokopo') return <div key={device.id || index} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"><p className="font-medium text-slate-800">{device.label} · {device.capture_ready ? 'Reconciliation current' : 'Connection needs checking'}</p><p className="mt-1 text-xs text-slate-500">{device.capture_ready ? 'Direct till reconciliation is current. Each receipt still follows its matching and review checks.' : 'Open Kenya incoming payments to review the KopoKopo connection and reconciliation.'}</p></div>;
+            if (device.capture_ready) return <div key={device.id || index} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"><span className="flex items-center gap-2 text-sm font-medium text-teal-900"><Icon name="check" />Receiving normally</span>{metadata}</div>;
+            const notices = incidents.length ? incidents : [null];
+            const visible = notices.filter(incident => open || !(incident ? incident.dismissed || hidden.has(`${user?.id}:${incident.notice_key}`) : localRead(fallbackKey) || hidden.has(fallbackKey)));
+            if (!visible.length) return <div key={device.id || index} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"><div><span className="font-medium text-slate-700">{device.manual_processing_available ? 'Staff processing available' : 'Receiving review pending'}</span><span className="ml-2 text-xs text-slate-500">{device.manual_processing_available ? `Until ${when(device.manual_until)}` : 'Processing restrictions remain'}</span></div><button type="button" onClick={() => setRevealed(previous => new Set(previous).add(device.id))} className={quietButton}>Show details</button></div>;
+            return <div key={device.id || index} className="space-y-2">{visible.map(incident => {
+                const details = receivingCopy[incident?.reason] || copy;
+                const key = incident?.notice_key || fallbackKey;
+                const canReview = incident?.allowed_actions?.includes('preview_recovery');
+                return <div key={incident?.id || 'health'} className="rounded-lg border border-amber-200 border-l-[3px] border-l-amber-400 bg-amber-50/60 px-4 py-3">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><h4 className="text-sm font-semibold text-slate-900">{device.manual_processing_available ? `Staff processing available until ${when(device.manual_until)}` : details.title}</h4>{metadata}</div>
+                    <p className="mt-1.5 max-w-4xl text-sm leading-relaxed text-slate-700">{device.manual_processing_available ? 'A manager approved a temporary continuation for validated receipts. Automatic activation remains paused; the phone-format alert is still open.' : details.body}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+                        {incident?.first_observed_at && <span>First observed {when(incident.first_observed_at)}</span>}
+                        {device.last_receipt_at && <span>Last receipt {when(device.last_receipt_at)}</span>}
+                        <span>{device.manual_processing_available ? 'New staff confirmations only' : 'Hiding this notice does not change payment checks'}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {canReview && <button type="button" onClick={() => setReview({ incident, label: device.label })} className={primaryButton}>{device.manual_processing_available ? 'Review continuation' : 'Review & recover'}</button>}
+                        {!canReview && incident && <span className="mr-2 text-xs text-slate-500">A manager can review recovery options.</span>}
+                        <button type="button" disabled={busy === key} onClick={() => hide(device, incident, key)} className={quietButton}>{busy === key ? 'Hiding…' : 'Hide notice'}</button>
+                    </div>
+                </div>;
+            })}</div>;
+        })}
+        {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        {review && <CollectionReceivingReviewDialog incident={query.data?.devices?.flatMap(d => d.incidents || []).find(i => i.id === review.incident.id) || review.incident} deviceLabel={review.label} onClose={() => setReview(null)} onRecovered={invalidate} />}
     </section>;
 }

@@ -49,7 +49,7 @@ class CollectionApprovalService
         if ($actor) {
             app(CollectionPurchaseService::class)->assertScope($account, Client::findOrFail($intent->client_id), $actor);
         }
-        app(CollectionGate::class)->assertFunds($r);
+        app(CollectionGate::class)->assertFunds($r, $automatic ? null : CollectionManualRecoveryContext::staffPreview($actor, $r));
         $client = app(CollectionPurchaseService::class)->validate($intent, $r, $automatic);
         if ($automatic) {
             $matching = app(CollectionMatchService::class)->automatic($r);
@@ -72,7 +72,7 @@ class CollectionApprovalService
         } elseif (! $independent && config('collection.subsidiary_platforms.'.$client->platform_id)) {
             throw new CollectionException('linked_subsidiary_profile_required');
         }
-        app(CollectionGate::class)->assertWrites($account, $platforms, $automatic);
+        app(CollectionGate::class)->assertWrites($account, $platforms, $automatic, false, null, $automatic ? null : CollectionManualRecoveryContext::staffPreview($actor, $r));
         $payment = app(CollectionDecisionService::class)->existingPayment($r, $intent);
         if ($payment && PaymentFulfillmentOperation::where('payment_id', $payment->id)->exists()) {
             throw new CollectionException('existing_fulfillment_owner_requires_review');
@@ -151,6 +151,9 @@ class CollectionApprovalService
             }
             $allocation = CollectionAllocation::create(['id' => $id, 'receipt_id' => $r->id, 'intent_id' => $intentId, 'intent_version' => $intent->version,
                 'purchase_snapshot' => $p, 'payment_id' => $payment?->id, 'operation_id' => $operationId, 'decision_source' => $automatic ? 'automatic' : 'staff']);
+            if (! $automatic) {
+                CollectionManualRecoveryContext::bind($allocation, $actor);
+            }
             if ($automatic) {
                 app(CollectionExposureService::class)->reserve($r, $allocation);
             }

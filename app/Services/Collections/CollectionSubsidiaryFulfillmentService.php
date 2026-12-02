@@ -75,7 +75,7 @@ class CollectionSubsidiaryFulfillmentService
         if ($primary->state !== 'succeeded' || $primary->superseded_at || $primary->deal_id != $o->source_deal_id) {
             throw new CollectionException('primary_subscription_not_confirmed');
         }
-        app(CollectionGate::class)->assertFunds($a->receipt);
+        app(CollectionGate::class)->assertFunds($a->receipt, CollectionManualRecoveryContext::forAllocation($a));
         $main = Deal::findOrFail($o->source_deal_id);
         if ($main->status !== 'active' || ! $main->expires_at || $main->expires_at->isPast() || $o->interval['end'] <= now()->timestamp) {
             throw new CollectionException('subsidiary_interval_elapsed');

@@ -8,24 +8,26 @@ use Illuminate\Support\Facades\DB;
 
 class CollectionGate
 {
-    public function assertFunds(CollectionReceipt $r): void
+    public function assertFunds(CollectionReceipt $r, ?CollectionManualRecoveryContext $context = null): void
     {
+        $r = $context ? CollectionReceivingCurrentRead::find(CollectionReceipt::class, $r->id) : $r->fresh();
         if ($r->historical_only) {
             throw new CollectionException('historical_receipt_no_dispatch');
         }
         if ($r->conflicts || ! in_array($r->funds_state, ['observed', 'statement_verified']) || $r->principal_minor <= 0 || ! $r->provider_at) {
             throw new CollectionException('receipt_requires_finance_review');
         }
-        $a = $r->account;
-        if (! $a->verified_at || $a->suspended_at || $r->currency !== $a->currency) {
+        $a = $context ? CollectionReceivingCurrentRead::find(CollectionAccount::class, $r->account_id) : $r->account->fresh();
+        if (! $a->verified_at || ($a->suspended_at && ! $context?->allows($a, $r)) || $r->currency !== $a->currency) {
             throw new CollectionException('receiving_account_not_ready');
         }
     }
 
-    public function assertWrites(CollectionAccount $account, array $platformIds, bool $automatic, bool $correction = false, ?string $ownAllocation = null): void
+    public function assertWrites(CollectionAccount $account, array $platformIds, bool $automatic, bool $correction = false, ?string $ownAllocation = null, ?CollectionManualRecoveryContext $context = null): void
     {
+        $account = $context ? CollectionReceivingCurrentRead::find(CollectionAccount::class, $account->id) : $account->fresh();
         $parserVersion = config('collection.parser_versions.'.$account->provider_key);
-        if (! in_array($account->mode, ['assisted', 'auto']) || $account->suspended_at || ! $account->verified_at) {
+        if (! in_array($account->mode, ['assisted', 'auto']) || ($account->suspended_at && ($automatic || $correction || ! $context?->allows($account))) || ! $account->verified_at) {
             throw new CollectionException('account_entitlement_writes_disabled');
         }
         foreach ($platformIds as $platformId) {
@@ -34,6 +36,9 @@ class CollectionGate
                 || (($correction || $automatic) && ! in_array((int) $platformId, config('collection.verified_correction_platforms'), true))) {
                 throw new CollectionException('exact_site_writer_acceptance_required');
             }
+        }
+        if ($automatic && ! data_get($account->policy, 'automation_enabled', false)) {
+            throw new CollectionException('automatic_activation_paused');
         }
         if ($automatic && ($account->mode !== 'auto' || ! in_array($account->id, config('collection.automatic_accounts'), true)
             || ((! app(CollectionAutomationPolicy::class)->continuous($account) && ! $this->observationWaived($account, $platformIds)) && (data_get($account->policy, 'clean_observation_days', 0) < 7 || data_get($account->policy, 'positive_receiving_credits', 0) < 100))

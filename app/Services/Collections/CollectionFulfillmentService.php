@@ -107,14 +107,14 @@ class CollectionFulfillmentService
     private function prepare(CollectionAllocation $allocation): PaymentFulfillmentOperation
     {
         $r = $allocation->receipt->fresh();
-        app(CollectionGate::class)->assertFunds($r);
+        app(CollectionGate::class)->assertFunds($r, CollectionManualRecoveryContext::forAllocation($allocation));
         $p = $allocation->purchase_snapshot;
         $intent = CollectionPurchaseIntent::findOrFail($allocation->intent_id);
         if ((int) $intent->version !== (int) $allocation->intent_version || $intent->revoked_at) {
             throw new CollectionException('purchase_authority_changed');
         }
         app(CollectionPurchaseService::class)->validate($intent, $r, $allocation->decision_source === 'automatic', true);
-        app(CollectionGate::class)->assertWrites($r->account, array_filter([$p['platform_id'], data_get($p, 'subsidiary.platform_id')]), $allocation->decision_source === 'automatic', false, $allocation->id);
+        app(CollectionGate::class)->assertWrites($r->account, array_filter([$p['platform_id'], data_get($p, 'subsidiary.platform_id')]), $allocation->decision_source === 'automatic', false, $allocation->id, CollectionManualRecoveryContext::forAllocation($allocation));
         $remote = WpSyncService::forPlatform($p['platform_id'])->subscriptionOperation($p['wp_post_id']);
         if (! in_array($remote['version'] ?? 0, [1, 2], true)) {
             throw new CollectionException('exact_target_contract_required');
@@ -141,7 +141,7 @@ class CollectionFulfillmentService
         return DB::transaction(function () use ($allocation, $r, $p, $before, $target, $existingPayment, $intent, $verificationOnly) {
             CollectionAccount::whereKey($r->account_id)->lockForUpdate()->firstOrFail();
             $r = CollectionReceipt::lockForUpdate()->findOrFail($r->id);
-            app(CollectionGate::class)->assertFunds($r);
+            app(CollectionGate::class)->assertFunds($r, CollectionManualRecoveryContext::forAllocation($allocation));
             $a = CollectionAllocation::lockForUpdate()->findOrFail($allocation->id);
             if ($a->version !== $allocation->version || $a->purchase_snapshot !== $allocation->purchase_snapshot || $a->state === 'correcting') {
                 throw new CollectionException('allocation_changed_before_dispatch');
@@ -201,15 +201,15 @@ class CollectionFulfillmentService
                         throw new CollectionException('operation_result_unavailable');
                     }
                     $r = $allocation->receipt->fresh();
-                    app(CollectionGate::class)->assertFunds($r);
-                    app(CollectionGate::class)->assertWrites($r->account, [$effect->platform_id], $effect->correction_id === null && $allocation->decision_source === 'automatic', $effect->correction_id !== null, $allocation->id);
+                    app(CollectionGate::class)->assertFunds($r, CollectionManualRecoveryContext::forAllocation($allocation));
+                    app(CollectionGate::class)->assertWrites($r->account, [$effect->platform_id], $effect->correction_id === null && $allocation->decision_source === 'automatic', $effect->correction_id !== null, $allocation->id, CollectionManualRecoveryContext::forAllocation($allocation));
                     DB::transaction(function () use ($effect, $allocation) {
                         $account = CollectionAccount::whereKey($allocation->receipt->account_id)->lockForUpdate()->firstOrFail();
                         $receipt = CollectionReceipt::lockForUpdate()->findOrFail($allocation->receipt_id);
                         $receipt->setRelation('account', $account);
                         $automatic = $effect->correction_id === null && $allocation->decision_source === 'automatic';
-                        app(CollectionGate::class)->assertFunds($receipt);
-                        app(CollectionGate::class)->assertWrites($account, [$effect->platform_id], $automatic, $effect->correction_id !== null, $allocation->id);
+                        app(CollectionGate::class)->assertFunds($receipt, CollectionManualRecoveryContext::forAllocation($allocation));
+                        app(CollectionGate::class)->assertWrites($account, [$effect->platform_id], $automatic, $effect->correction_id !== null, $allocation->id, CollectionManualRecoveryContext::forAllocation($allocation));
                         if (($allocation->purchase_snapshot['subsidiary_mode'] ?? null) === 'independent' && in_array($effect->effect_kind, ['subsidiary_free', 'target_subsidiary'])) {
                             $owner = \App\Models\Collections\CollectionSubsidiaryObligation::where('dependent_effect_id', $effect->id)->firstOrFail();
                             app(CollectionSubsidiaryFulfillmentService::class)->assertCurrent($owner);
