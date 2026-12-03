@@ -3,6 +3,7 @@ import SectionFrame from '../SectionFrame';
 import { getCountryFlag } from '../../utils/flags';
 import { formatCurrency } from '../../utils/currency';
 import { relativeTime } from './ceoFormatters';
+import { REVENUE_PRODUCTS } from './RevenueCollectionsControls';
 
 const LIMITS = [10, 20, 30];
 const CHANNELS = [
@@ -33,14 +34,17 @@ export default function RecentPaymentsWidget({
     onChannelChange,
     agentId = 'all',
     onAgentChange,
+    product = 'all',
+    onProductChange,
 }) {
     const payments = data?.payments || [];
     const agents = data?.agents || [];
+    const productLabel = REVENUE_PRODUCTS.find((item) => item.key === product)?.label || 'All products';
 
     return (
         <SectionFrame
             title={`Last ${limit} Payments`}
-            subtitle="Completed cash events only, refreshed while the tab is active."
+            subtitle="Completed payments, refreshed while the tab is active."
             className="overflow-hidden"
             headerClassName="flex-wrap [&>div:first-child]:min-w-[180px]"
             contentClassName="min-h-[360px]"
@@ -82,24 +86,37 @@ export default function RecentPaymentsWidget({
                 </div>
             )}
         >
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Payment product">
+                {REVENUE_PRODUCTS.map((item) => (
+                    <button
+                        key={item.key}
+                        type="button"
+                        aria-pressed={product === item.key}
+                        onClick={() => onProductChange(item.key)}
+                        className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${product === item.key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </div>
             {isLoading ? (
                 <SkeletonRows />
             ) : errorMessage ? (
                 <div className="rounded-lg border border-dashed border-rose-200 bg-rose-50 px-4 py-8 text-center text-sm text-rose-700">{errorMessage}</div>
             ) : payments.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">No completed payments yet.</div>
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">{product === 'all' ? 'No completed payments yet.' : `No completed payments for ${productLabel.toLowerCase()} yet.`}</div>
             ) : (
                 <div className="space-y-2">
                     {payments.map((payment) => (
                         <button
                             key={payment.id}
                             type="button"
-                            onClick={() => onOpenPayment(payment.id)}
+                            onClick={() => onOpenPayment(payment)}
                             className="grid w-full grid-cols-[1fr_auto] gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                         >
                             <span className="min-w-0">
                                 <span className="flex items-center gap-2">
-                                    <span className="truncate text-sm font-semibold text-slate-900">{payment.client?.name || 'Unknown client'}</span>
+                                    <span className="truncate text-sm font-semibold text-slate-900">{payment.visitor_paid ? `Visitor${payment.client?.name ? ` → ${payment.client.name}` : ''}` : (payment.client?.name || 'Unknown client')}</span>
                                     <span className="shrink-0 text-xs text-slate-500">
                                         {getCountryFlag(payment.market?.country)} {payment.market?.name || 'Market'}
                                     </span>

@@ -106,6 +106,7 @@ export default function CeoDashboard({ user, onSwitchAdminView }) {
     const [recentLimit, setRecentLimit] = useState(10);
     const [recentChannel, setRecentChannel] = useState('all');
     const [recentAgentId, setRecentAgentId] = useState('all');
+    const [recentProduct, setRecentProduct] = useState('all');
     const [engagementMarket, setEngagementMarket] = useState(null);
     const [scorecardModalOpen, setScorecardModalOpen] = useState(false);
     const [forecastModalOpen, setForecastModalOpen] = useState(false);
@@ -205,12 +206,13 @@ export default function CeoDashboard({ user, onSwitchAdminView }) {
     });
 
     const recentPaymentsQuery = useQuery({
-        queryKey: ['ceo-dashboard', 'recent-payments', queryParams, recentLimit, recentChannel, recentAgentId],
+        queryKey: ['ceo-dashboard', 'recent-payments', queryParams, recentLimit, recentChannel, recentAgentId, recentProduct],
         queryFn: ({ signal }) => getCeoData('/crm/dashboard/ceo/recent-payments', {
             ...queryParams,
             limit: recentLimit,
             channel: recentChannel,
             ...(recentAgentId !== 'all' ? { agent_id: recentAgentId } : {}),
+            ...(recentProduct !== 'all' ? { product: recentProduct } : {}),
         }, signal),
         select: selectBody,
         enabled: detailSectionVisible,
@@ -521,13 +523,15 @@ export default function CeoDashboard({ user, onSwitchAdminView }) {
                         data={recentPaymentsQuery.data}
                         isLoading={!detailSectionVisible || recentPaymentsQuery.isLoading}
                         errorMessage={recentPaymentsQuery.isError ? apiError(recentPaymentsQuery.error, 'Recent payments could not be loaded.') : null}
-                        onOpenPayment={(paymentId) => navigate(`/payments?search=${paymentId}`)}
+                        onOpenPayment={(payment) => navigate(`/payments?search=${payment.id}${payment.visitor_paid ? `&purpose=${payment.product_key}` : ''}`)}
                         limit={recentLimit}
                         onLimitChange={setRecentLimit}
                         channel={recentChannel}
                         onChannelChange={setRecentChannel}
                         agentId={recentAgentId}
                         onAgentChange={setRecentAgentId}
+                        product={recentProduct}
+                        onProductChange={setRecentProduct}
                     />
                     <ForecastWidget
                         params={forecastParams}

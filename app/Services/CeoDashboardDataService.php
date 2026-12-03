@@ -21,6 +21,15 @@ use Illuminate\Support\Facades\DB;
 
 class CeoDashboardDataService
 {
+    /** Same product groups and keys as the revenue cards (CeoProductRevenueService). */
+    private const RECENT_PAYMENT_PRODUCTS = [
+        'subscription' => [Payment::PURPOSE_SUBSCRIPTION],
+        'contact_unlock' => [Payment::PURPOSE_VISITOR_CONTACT_UNLOCK],
+        'premium_content_sale' => [Payment::PURPOSE_PREMIUM_CONTENT_SALE],
+        'send_love' => [Payment::PURPOSE_SEND_LOVE],
+        'passes' => [Payment::PURPOSE_TOUR_PASS, Payment::PURPOSE_MONETIZE_PASS],
+    ];
+
     public function __construct(
         private readonly ReportingCurrencyService $reportingCurrencyService,
         private readonly CollectedRevenueQuery $collectedRevenueQuery,
@@ -259,7 +268,7 @@ class CeoDashboardDataService
             'window' => $this->serializeWindow($context),
             'selected_market' => $context['platform'] ? $this->serializePlatform($context['platform']) : null,
             'total' => $total,
-            'channels' => $this->summarizeChannels($rows, $context['target_currency'], $total),
+            'channels' => $this->summarizeChannels($rows, $context['target_currency'], $total, $withShares),
             'markets' => $withShares->all(),
         ];
     }
@@ -577,9 +586,13 @@ class CeoDashboardDataService
         $limit = $this->resolveRecentPaymentLimit($request);
         $channelFilter = $this->resolveChannelFilter($request);
         $agentFilter = $this->resolveRecentPaymentAgentFilter($request);
+        $productFilter = (string) $request->query('product', 'all');
+        $productFilter = isset(self::RECENT_PAYMENT_PRODUCTS[$productFilter]) ? $productFilter : 'all';
         $baseQuery = Payment::query()
             ->businessVisible()
-            ->excludingWalletTopups()
+            ->where(fn (Builder $query) => $query->whereNull('purpose')->orWhere('purpose', '!=', Payment::PURPOSE_WALLET_TOPUP))
+            ->when($productFilter === 'subscription', fn (Builder $query) => $query->subscriptionRevenue())
+            ->when(! in_array($productFilter, ['all', 'subscription'], true), fn (Builder $query) => $query->whereIn('purpose', self::RECENT_PAYMENT_PRODUCTS[$productFilter]))
             ->where('status', 'completed')
             ->when($context['platform_id'], fn (Builder $query, int $platformId) => $query->where('platform_id', $platformId))
             ->when($channelFilter !== 'all', fn (Builder $query) => $this->applyPaymentChannelFilter($query, $channelFilter));
@@ -600,6 +613,9 @@ class CeoDashboardDataService
                 'routingDecisions:id,payment_id,provider_type_key,execution_mode,environment,created_at',
                 'providerTransactions:id,payment_id,provider_type_key,created_at,last_status_at',
                 'manualSubmission:id,payment_id,manual_method_key,review_decision,reviewed_at',
+                'loveGift.client',
+                'contentPurchase.client',
+                'contentPurchase.allocations.client',
             ])
             ->orderByRaw('COALESCE(completed_at, created_at) desc')
             ->limit($limit)
@@ -610,6 +626,7 @@ class CeoDashboardDataService
             'limit' => $limit,
             'channel_filter' => $channelFilter,
             'agent_filter' => $agentFilter,
+            'product_filter' => $productFilter,
             'agents' => $agents,
             'payments' => $payments->map(function (Payment $payment) use ($context) {
                 $eventDate = $payment->completed_at ?: $payment->created_at;
@@ -625,15 +642,29 @@ class CeoDashboardDataService
                     ],
                 ], $context['target_currency'], false);
 
+                // Gift and content buyers are anonymous visitors; name the advertiser they paid for.
+                $recipients = $payment->client
+                    ? [['id' => (int) $payment->client->id, 'name' => $payment->client->name]]
+                    : ($this->paymentPresenter->visitorProduct($payment)['recipients'] ?? []);
+
                 return [
                     'id' => (int) $payment->id,
                     'occurred_at' => optional($eventDate)->toIso8601String(),
-                    'client' => $payment->client ? [
-                        'id' => (int) $payment->client->id,
-                        'name' => $payment->client->name,
+                    'client' => $recipients ? [
+                        'id' => (int) $recipients[0]['id'],
+                        'name' => implode(', ', array_column($recipients, 'name')),
                     ] : null,
+                    'visitor_paid' => $payment->isVisitorPayment(),
+                    'product_key' => $this->recentPaymentProductKey($payment),
                     'market' => $payment->platform ? $this->serializePlatform($payment->platform) : null,
-                    'product' => $payment->product?->name,
+                    'product' => match ($payment->purpose) {
+                        Payment::PURPOSE_VISITOR_CONTACT_UNLOCK => 'Contact unlock',
+                        Payment::PURPOSE_PREMIUM_CONTENT_SALE => 'Content sale',
+                        Payment::PURPOSE_SEND_LOVE => 'Gift',
+                        Payment::PURPOSE_TOUR_PASS => 'Tour pass',
+                        Payment::PURPOSE_MONETIZE_PASS => 'Content pass',
+                        default => $payment->product?->name,
+                    },
                     'amount' => (float) $payment->amount,
                     'currency' => $currency,
                     'normalized_total' => $normalized['normalized_total'],
@@ -653,6 +684,17 @@ class CeoDashboardDataService
                 ];
             })->all(),
         ];
+    }
+
+    private function recentPaymentProductKey(Payment $payment): string
+    {
+        foreach (self::RECENT_PAYMENT_PRODUCTS as $key => $purposes) {
+            if (in_array($payment->purpose ?? Payment::PURPOSE_SUBSCRIPTION, $purposes, true)) {
+                return $key;
+            }
+        }
+
+        return 'other';
     }
 
     private function resolveRecentPaymentAgentFilter(Request $request): ?int
@@ -1829,14 +1871,22 @@ class CeoDashboardDataService
         return count($currencies) === 1 ? (string) array_key_first($currencies) : null;
     }
 
-    private function summarizeChannels(Collection $rows, string $targetCurrency, float $total): array
+    private function summarizeChannels(Collection $rows, string $targetCurrency, float $total, Collection $markets): array
     {
+        // Sum the per-market values behind $total instead of normalizing each channel as a
+        // whole: one unconvertible payment nulls the entire channel and empties its slice.
+        $values = $markets
+            ->reject(fn (array $market) => $market['fx_unresolved'])
+            ->flatMap(fn (array $market) => $market['channels'])
+            ->groupBy('key')
+            ->map(fn (Collection $channels) => round((float) $channels->sum('value'), 2));
+
         return $rows
             ->groupBy('channel_key')
-            ->map(function (Collection $channelRows) use ($targetCurrency, $total) {
+            ->map(function (Collection $channelRows) use ($targetCurrency, $total, $values) {
                 $channel = $this->paymentChannelFromKey((string) $channelRows->first()->channel_key);
                 $normalized = $this->reportingCurrencyService->normalizeEventRows($channelRows, $targetCurrency, false);
-                $value = (float) ($normalized['normalized_total'] ?? 0);
+                $value = $values->get($channel['key']);
                 $breakdown = [];
 
                 foreach ($channelRows as $row) {
@@ -1852,7 +1902,9 @@ class CeoDashboardDataService
                     'normalized_total' => $normalized['normalized_total'],
                     'normalized_currency' => $normalized['normalized_currency'],
                     'payments_count' => (int) $channelRows->sum('payments_count'),
-                    'share_percent' => $total > 0 ? round(($value / $total) * 100, 1) : 0.0,
+                    'value' => $value ?? 0.0,
+                    'fx_unresolved' => $value === null,
+                    'share_percent' => ($value !== null && $total > 0) ? round(($value / $total) * 100, 1) : 0.0,
                 ];
             })
             ->sortByDesc(fn (array $channel) => (float) ($channel['normalized_total'] ?? array_sum($channel['source_breakdown'] ?? [])))

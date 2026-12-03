@@ -6,6 +6,7 @@ use App\Models\AgentGoalOverride;
 use App\Models\Client;
 use App\Models\ClientActiveSnapshot;
 use App\Models\Deal;
+use App\Models\LoveGift;
 use App\Models\MarketRevenueTarget;
 use App\Models\Payment;
 use App\Models\Platform;
@@ -166,6 +167,58 @@ class CeoDashboardTest extends TestCase
         $this->assertCount(1, $manual);
         $this->assertSame('manual', $manual[0]['channel']['key']);
         $this->assertSame(50.0, (float) $manual[0]['amount']);
+    }
+
+    public function test_recent_payments_can_filter_by_product_and_name_the_advertiser(): void
+    {
+        $platform = Platform::factory()->create(['name' => 'Accra', 'country' => 'Ghana', 'currency_code' => 'USD']);
+        $product = Product::factory()->create(['platform_id' => $platform->id, 'currency' => 'USD']);
+        $advertiser = Client::factory()->create(['platform_id' => $platform->id, 'name' => 'Keren']);
+        Sanctum::actingAs($this->user(['role' => 'admin', 'is_ceo' => true]));
+
+        $ids = [];
+        foreach ([
+            'subscription' => ['client_id' => $advertiser->id],
+            'visitor_contact_unlock' => ['client_id' => $advertiser->id],
+            'premium_content_sale' => [],
+            'send_love' => [],
+            'tour_pass' => ['client_id' => $advertiser->id],
+            'monetize_pass' => ['client_id' => $advertiser->id],
+            'wallet_topup' => ['client_id' => $advertiser->id],
+        ] as $purpose => $overrides) {
+            $ids[$purpose] = $this->payment($platform, $product, $overrides + [
+                'purpose' => $purpose, 'amount' => 10, 'completed_at' => now()->subMinute(),
+            ])->id;
+        }
+        LoveGift::query()->create([
+            'public_id' => (string) Str::uuid(), 'platform_id' => $platform->id, 'client_id' => $advertiser->id, 'wp_post_id' => 1,
+            'payment_id' => $ids['send_love'], 'amount' => 10, 'currency' => 'USD', 'tier' => 'rose', 'card_line' => 'x',
+            'creator_credit_amount' => 8, 'platform_share_amount' => 2, 'visitor_phone_hash' => 'a', 'visitor_phone_masked' => '***1',
+            'device_hash' => 'b', 'idempotency_key_hash' => 'c', 'is_sandbox' => false, 'contact_shared' => false,
+        ]);
+
+        $fetch = fn (string $query) => collect($this->getJson('/api/crm/dashboard/ceo/recent-payments?limit=20&reporting_currency=USD'.$query)
+            ->assertOk()->json('payments'));
+
+        $this->assertEqualsCanonicalizing(array_values(array_diff_key($ids, ['wallet_topup' => 0])), $fetch('')->pluck('id')->all());
+        foreach ([
+            'subscription' => ['subscription'],
+            'contact_unlock' => ['visitor_contact_unlock'],
+            'premium_content_sale' => ['premium_content_sale'],
+            'send_love' => ['send_love'],
+            'passes' => ['tour_pass', 'monetize_pass'],
+        ] as $key => $purposes) {
+            $rows = $fetch('&product='.$key);
+            $this->assertEqualsCanonicalizing(array_map(fn ($purpose) => $ids[$purpose], $purposes), $rows->pluck('id')->all(), $key);
+            $this->assertSame([$key], $rows->pluck('product_key')->unique()->values()->all());
+        }
+
+        // The buyer is an anonymous visitor; the advertiser comes from the linked gift.
+        $gift = $fetch('&product=send_love')->first();
+        $this->assertSame('Keren', $gift['client']['name']);
+        $this->assertTrue($gift['visitor_paid']);
+        $this->assertSame('Gift', $gift['product']);
+        $this->assertFalse($fetch('&product=subscription')->first()['visitor_paid']);
     }
 
     public function test_recent_payments_can_filter_by_displayed_agent_before_limit(): void

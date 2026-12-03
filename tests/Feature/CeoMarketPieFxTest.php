@@ -115,6 +115,33 @@ class CeoMarketPieFxTest extends TestCase
         $this->assertSame(75.0, (float) $markets['Nairobi']['share_percent']);
         $this->assertSame(25.0, (float) $markets['Mombasa']['share_percent']);
         $this->assertFalse($markets['Nairobi']['fx_unresolved']);
+        $this->assertSame(1000.0, (float) collect($response->json('channels'))->sum('value'));
+    }
+
+    public function test_channel_values_reconcile_to_the_total_when_one_market_is_unconvertible(): void
+    {
+        config(['services.reporting_fx.enabled' => true]);
+
+        $good = Platform::factory()->create(['name' => 'Tanzania', 'country' => 'Tanzania', 'currency_code' => 'USD']);
+        $bad = Platform::factory()->create(['name' => 'Gambia', 'country' => 'Gambia', 'currency_code' => 'CFA']);
+
+        $this->payment($good, 300.00, 'USD', 'manual');
+        $this->payment($good, 100.00, 'USD', 'import');
+        $this->payment($bad, 10000.00, 'CFA', 'manual');
+
+        Sanctum::actingAs($this->ceo());
+
+        $response = $this->getJson('/api/crm/dashboard/ceo/market-pie?horizon=custom&from=2026-05-01&to=2026-05-31')
+            ->assertOk();
+
+        $channels = collect($response->json('channels'))->keyBy('key');
+
+        // The Channels donut draws `value`; without it every slice is zero-width.
+        $this->assertSame(400.0, (float) $response->json('total'));
+        $this->assertSame(300.0, (float) $channels['manual']['value']);
+        $this->assertSame(75.0, (float) $channels['manual']['share_percent']);
+        $this->assertFalse($channels['manual']['fx_unresolved']);
+        $this->assertSame(400.0, (float) $channels->sum('value'));
     }
 
     private function ceo(): User
@@ -130,7 +157,7 @@ class CeoMarketPieFxTest extends TestCase
         ]);
     }
 
-    private function payment(Platform $platform, float $amount, string $currency): Payment
+    private function payment(Platform $platform, float $amount, string $currency, string $source = 'gateway'): Payment
     {
         $product = Product::factory()->create([
             'platform_id' => $platform->id,
@@ -148,7 +175,7 @@ class CeoMarketPieFxTest extends TestCase
             'record_classification' => Payment::RECORD_CLASSIFICATION_LIVE,
             'reconciliation_state' => 'open',
             'resolution_code' => null,
-            'source' => 'gateway',
+            'source' => $source,
             'completed_at' => '2026-05-15 10:00:00',
             'created_at' => '2026-05-15 09:00:00',
         ]);
