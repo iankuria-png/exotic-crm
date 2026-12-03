@@ -107,10 +107,16 @@ class ContactUnlockPricingService
         ];
 
         if ($currency === 'TZS') {
+            $billing = app(BillingModeService::class);
+            $environment = $this->checkoutEnvironment() ?? 'production';
             try {
-                app(BillingModeService::class)->providerContext(
-                    $platform, 'clickpesa', true, $this->checkoutEnvironment() ?? 'production', 'contact_unlock'
-                );
+                $billing->providerContext($platform, 'pawapay', true, $environment, 'contact_unlock');
+            } catch (\InvalidArgumentException) {
+                array_pop($providers);
+            }
+
+            try {
+                $billing->providerContext($platform, 'clickpesa', true, $environment, 'contact_unlock');
 
                 array_unshift($providers, [
                     'key' => 'clickpesa',

@@ -76,6 +76,23 @@ class ClickPesaCollectionTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_tanzania_hides_pawapay_when_only_clickpesa_is_configured(): void
+    {
+        [$payment] = $this->collectionFixture();
+        $market = $payment->platform;
+        app(\App\Services\FeatureSettingsService::class)->set('contact_unlock.sandbox_only', false);
+        $billing = \Mockery::mock(\App\Services\BillingModeService::class);
+        $billing->shouldReceive('providerContext')->with($market, 'pawapay', true, 'production', 'contact_unlock')
+            ->once()->andThrow(new \InvalidArgumentException('Provider disabled'));
+        $billing->shouldReceive('providerContext')->with($market, 'clickpesa', true, 'production', 'contact_unlock')
+            ->once()->andReturn([]);
+        $this->app->instance(\App\Services\BillingModeService::class, $billing);
+
+        $providers = app(\App\Services\ContactUnlockPricingService::class)->providerOptions($market);
+
+        $this->assertSame(['clickpesa'], array_column($providers, 'key'));
+    }
+
     public function test_callback_cannot_confirm_a_short_payment_even_without_checksum(): void
     {
         [$payment, $context, $unlock] = $this->collectionFixture(false);
