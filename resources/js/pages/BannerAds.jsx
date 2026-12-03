@@ -415,7 +415,7 @@ function BannerAdFormModal({
                                     <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
                                         <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                                             {selectedImage ? (
-                                                <img src={selectedImage} alt="" className="aspect-[4/3] w-full object-cover" />
+                                                <img src={selectedImage} alt="" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-cover" />
                                             ) : (
                                                 <div className="flex aspect-[4/3] items-center justify-center text-sm font-medium text-slate-400">No image selected</div>
                                             )}
@@ -455,7 +455,7 @@ function BannerAdFormModal({
                                                     className={`overflow-hidden rounded-md border text-left transition ${Number(form._campaign_image_id) === Number(media.id) ? 'border-teal-400 ring-2 ring-teal-100' : 'border-slate-200 hover:border-slate-300'}`}
                                                     title={media.title || `Image ${media.id}`}
                                                 >
-                                                    <img src={media.thumbnail_url || media.url} alt="" className="aspect-square w-full object-cover" />
+                                                    <img src={media.thumbnail_url || media.url} alt="" referrerPolicy="no-referrer" className="aspect-square w-full object-cover" />
                                                 </button>
                                             ))
                                         ) : (
@@ -869,7 +869,7 @@ export default function BannerAds() {
             render: (row) => (
                 <div className="flex min-w-[220px] items-center gap-3">
                     {row.format === 'image' && row.image_url ? (
-                        <img src={row.image_url} alt="" className="h-12 w-12 rounded-md object-cover ring-1 ring-slate-200" />
+                        <img src={row.image_url} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded-md object-cover ring-1 ring-slate-200" />
                     ) : (
                         <span className="flex h-12 w-12 items-center justify-center rounded-md text-sm font-bold text-white" style={{ backgroundColor: row.color_primary || '#AB1C2F' }}>
                             {(row.title || 'B').slice(0, 1).toUpperCase()}
