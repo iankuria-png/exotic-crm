@@ -1,0 +1,7 @@
+# MCP balance wording correction — 3 December 2026
+
+A processing-review flag incorrectly became a receiving_capture_suspended warning and could label a fresh SMS balance stale. The correction removes that false implication and clarifies the tool response/description. It continues to report verified SMS amounts and original times; real stale, missing, conflicting or newer-unverified evidence remains visible. It does not certify current spendable funds.
+
+Runtime scope is three PHP files: CollectionWalletBalanceService, McpOperationsFeedService and ToolRegistry. Regression coverage is in McpWalletBalanceCoverageTest.16tests/87assertions and4PHP syntax/Pint checks passed on the exact5c816a1c base plus owned changes. No frontend assets, schema, environment/config/cache rebuild, provider call, account lift, automatic policy or customer mutation is part of this release.
+
+Production rollout must pin the exact child commit of5c816a1c, preserve the existing enabled recovery configuration and source overlays, back up the three originals, fast-forward only the reviewed release, lint and compare source hashes, then read the actual admin-scoped MCP wallet payload. Existing real conflict/source warnings must remain. Restoration must be limited to the owned source files using recorded before/after hashes and must preserve later changes. Private rollout evidence is retained in Exotic Ops; this document does not establish live status until its task record says verification completed.

@@ -92,6 +92,7 @@ class McpOperationsFeedService
                 'Withdrawals, transfers or charges made after that SMS are not reflected until the next credit SMS arrives.',
                 'Missing incoming SMS evidence is unavailable, never zero. Kenya provider collection webhooks do not establish a KopoKopo balance.',
                 'A snapshot is stale after 24 hours or when source/search integrity is uncertain. Original observation time and successful ingestion time are separate.',
+                'Receipt-processing reviews are separate from SMS balance reporting. They do not determine the observation’s freshness or establish that SMS reception has stopped.',
                 'Device last contact is not proof of an active SMS listener or SIM/permission health; an imported historical message can also update device contact.',
             ],
             'rows' => $rows,

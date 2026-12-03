@@ -156,9 +156,6 @@ class CollectionWalletBalanceService
             if (! $complete) {
                 $warnings[] = 'scan_limit_reached';
             }
-            if ($account->suspended_at) {
-                $warnings[] = 'receiving_capture_suspended';
-            }
             if (! $parser) {
                 $warnings[] = 'incoming_sms_balance_source_not_configured';
             }

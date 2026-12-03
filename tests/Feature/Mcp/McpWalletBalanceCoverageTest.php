@@ -33,6 +33,34 @@ class McpWalletBalanceCoverageTest extends CollectionTestCase
         }
     }
 
+    public function test_processing_review_does_not_mark_a_fresh_verified_sms_balance_stale(): void
+    {
+        [$account, $device] = $this->uganda();
+        $at = now()->subMinute();
+        $this->statement($account, $device, '45000000001', $at, '1529255.62');
+        foreach (['payment_filter_format_drift', 'sim_inventory_changed', 'finance_reversal_recorded'] as $reason) {
+            $account->update(['suspended_at' => now()->subHour(), 'suspension_reason' => $reason]);
+            $response = $this->wallet()->assertOk();
+            $response->assertJsonPath('result.structuredContent.data.rows.0.status', 'fresh')
+                ->assertJsonPath('result.structuredContent.data.rows.0.balance_display', 'UGX 1,529,255.62')
+                ->assertJsonPath('result.structuredContent.data.rows.0.warnings', []);
+            $this->assertStringNotContainsString('receiving_capture_suspended', $response->getContent());
+            $this->assertSame($reason, $account->fresh()->suspension_reason, 'Reporting must preserve the processing restriction.');
+        }
+        $this->assertStringContainsString('Receipt-processing reviews are separate', implode(' ', $response->json('result.structuredContent.data.caveats')));
+    }
+
+    public function test_processing_review_does_not_hide_an_old_or_unverified_sms_warning(): void
+    {
+        [$account, $device] = $this->uganda();
+        $account->update(['suspended_at' => now()->subDays(3), 'suspension_reason' => 'payment_filter_format_drift']);
+        $this->statement($account, $device, '45000000001', now()->subDays(2), '1000.46');
+        $response = $this->wallet()->assertOk();
+        $response->assertJsonPath('result.structuredContent.data.rows.0.status', 'stale');
+        $this->assertContains('sms_balance_is_stale', $response->json('result.structuredContent.data.rows.0.warnings'));
+        $this->assertNotContains('receiving_capture_suspended', $response->json('result.structuredContent.data.rows.0.warnings'));
+    }
+
     public function test_old_balance_and_offline_device_are_explicitly_stale_without_using_later_payments(): void
     {
         [$account, $device] = $this->uganda();
