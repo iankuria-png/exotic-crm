@@ -106,6 +106,23 @@ class ContactUnlockPricingService
             'rail' => 'mobile_money',
         ];
 
+        if ($currency === 'TZS') {
+            try {
+                app(BillingModeService::class)->providerContext(
+                    $platform, 'clickpesa', true, $this->checkoutEnvironment() ?? 'production', 'contact_unlock'
+                );
+
+                array_unshift($providers, [
+                    'key' => 'clickpesa',
+                    'label' => 'Mobile money · ClickPesa',
+                    'description' => 'Approve the payment prompt on your phone',
+                    'rail' => 'mobile_money',
+                ]);
+            } catch (\InvalidArgumentException) {
+                // Keep ClickPesa hidden until this site's production binding is ready.
+            }
+        }
+
         return $providers;
     }
 }

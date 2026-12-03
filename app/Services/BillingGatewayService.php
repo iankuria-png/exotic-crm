@@ -19,6 +19,7 @@ use App\Models\Payment;
 use App\Models\Platform;
 use App\Services\Routing\ProviderRoutingDispatcher;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -417,6 +418,17 @@ class BillingGatewayService
     }
 
     public function failPayment(Payment $payment, string $reason, array $providerPayload = []): Payment
+    {
+        if ($payment->provider_key === 'clickpesa') {
+            return DB::transaction(fn () => $this->markPaymentFailed(
+                Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail(), $reason, $providerPayload
+            ), 3);
+        }
+
+        return $this->markPaymentFailed($payment, $reason, $providerPayload);
+    }
+
+    private function markPaymentFailed(Payment $payment, string $reason, array $providerPayload): Payment
     {
         if ($payment->wallet_transaction_id || (string) $payment->status === 'completed' || $payment->completed_at) {
             return $payment->fresh() ?? $payment;

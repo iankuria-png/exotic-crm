@@ -1380,6 +1380,8 @@ Route::post('/billing/paystack/webhook', [BillingController::class, 'paystackWeb
 Route::match(['get', 'post'], '/billing/pesapal/ipn', [BillingController::class, 'pesapalIpn']);
 Route::post('/billing/mpesa/callback', [BillingController::class, 'mpesaCallback']);
 Route::post('/billing/pawapay/callback', [BillingController::class, 'pawaPayCallback']);
+Route::post('/billing/clickpesa/callback', \App\Http\Controllers\API\ClickPesaWebhookController::class)
+    ->middleware('throttle:120,1');
 
 // SMS logs (public)
 Route::get('/sms-logs', [SmsLogController::class, 'messages'])

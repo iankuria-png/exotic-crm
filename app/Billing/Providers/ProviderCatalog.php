@@ -3,6 +3,7 @@
 namespace App\Billing\Providers;
 
 use App\Billing\Contracts\BillingProviderAdapter;
+use App\Billing\Providers\ClickPesa\ClickPesaAdapter;
 use App\Billing\Providers\Daraja\DarajaAdapter;
 use App\Billing\Providers\Daraja\MpesaStkCompatibilityAdapter;
 use App\Billing\Providers\DusuPay\DusuPayAdapter;
@@ -32,6 +33,7 @@ final class ProviderCatalog
             new DarajaAdapter(),
             new KopoKopoAdapter(),
             new PawaPayAdapter(),
+            new ClickPesaAdapter(),
             new ElemiTechAdapter(),
             new DusuPayAdapter(),
             new NowPaymentsAdapter(),

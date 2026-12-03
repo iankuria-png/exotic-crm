@@ -44,7 +44,16 @@ class PaymentCompletionService
             Payment::PURPOSE_PREMIUM_CONTENT_SALE => app(\App\Services\Monetization\FulfillmentService::class)->complete($payment, $providerPayload, $options),
             Payment::PURPOSE_WALLET_TOPUP => $this->completeTopupPayment($payment, $providerPayload, $options),
             Payment::PURPOSE_SUBSCRIPTION => $this->completeSubscriptionPayment($payment, $providerPayload, $options),
-            Payment::PURPOSE_VISITOR_CONTACT_UNLOCK => $this->completeContactUnlockPayment($payment, $providerPayload, $options),
+            Payment::PURPOSE_VISITOR_CONTACT_UNLOCK => $payment->provider_key === 'clickpesa'
+                ? DB::transaction(function () use ($payment, $providerPayload, $options): array {
+                    $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                    if ($locked->status === 'completed' || $locked->completed_at) {
+                        return ['payment' => $locked, 'replayed' => true];
+                    }
+
+                    return $this->completeContactUnlockPayment($locked, $providerPayload, $options);
+                }, 3)
+                : $this->completeContactUnlockPayment($payment, $providerPayload, $options),
             default => $payment->purpose === null
                 ? $this->completeSubscriptionPayment($payment, $providerPayload, $options)
                 : $this->completeGenericPayment($payment, $providerPayload, $options),

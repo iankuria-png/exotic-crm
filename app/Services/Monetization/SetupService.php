@@ -59,7 +59,7 @@ class SetupService
         $environment ??= $s->premium_access_environment;
         $available = [];
         $unavailable = [];
-        foreach (['kopokopo' => 'M-Pesa · KopoKopo', 'pawapay' => 'PawaPay'] as $key => $label) {
+        foreach (['kopokopo' => 'M-Pesa · KopoKopo', 'pawapay' => 'PawaPay', 'clickpesa' => 'ClickPesa'] as $key => $label) {
             try {
                 app(BillingModeService::class)->providerContext($s->platform, $key, true, $environment, 'premium_content');
                 $available[] = ['key' => $key, 'label' => $label];

@@ -49,10 +49,10 @@ class ReconcilePendingPayments extends Command
             ])
             ->whereIn('status', ['initiated','pending'])
             ->where(function ($query) {
-                $query->whereIn('provider_key', ['paystack', 'pesapal', 'pawapay', 'kopokopo'])
+                $query->whereIn('provider_key', ['paystack', 'pesapal', 'pawapay', 'kopokopo', 'clickpesa'])
                     ->orWhereHas('routingDecisions', function ($decisionQuery) {
                         $decisionQuery->where('immutable_until_terminal_state', true)
-                            ->whereIn('provider_type_key', ['paystack', 'pesapal', 'pawapay', 'kopokopo']);
+                            ->whereIn('provider_type_key', ['paystack', 'pesapal', 'pawapay', 'kopokopo', 'clickpesa']);
                     });
             })
             ->whereIn('purpose', [
@@ -183,6 +183,10 @@ class ReconcilePendingPayments extends Command
 
     private function markPaymentFailed(Payment $payment, string $reason, array $providerPayload = []): Payment
     {
+        if ($this->resolveProviderTypeKey($payment) === 'clickpesa') {
+            return app(\App\Services\BillingGatewayService::class)->failPayment($payment, $reason, $providerPayload);
+        }
+
         if ($payment->wallet_transaction_id || (string) $payment->status === 'completed' || $payment->completed_at) {
             return $payment->fresh() ?? $payment;
         }

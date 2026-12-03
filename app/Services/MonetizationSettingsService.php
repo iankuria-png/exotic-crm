@@ -205,7 +205,7 @@ class MonetizationSettingsService
             'offer_policy.max_video_seconds' => 'required|integer|min:1|max:1800',
             'surface_policy' => 'required|array', 'surface_policy.*' => 'boolean',
             'checkout_policy' => 'required|array', 'checkout_policy.allowed_providers' => 'present|array',
-            'checkout_policy.allowed_providers.*' => [Rule::in(['kopokopo', 'pawapay'])],
+            'checkout_policy.allowed_providers.*' => [Rule::in(['kopokopo', 'pawapay', 'clickpesa'])],
             'checkout_policy.device_slots' => 'required|integer|min:1|max:3', 'checkout_policy.restore_per_hour' => 'required|integer|min:1|max:10',
             'delivery_policy.grant_ttl' => 'required|integer|min:60|max:300',
             'test_client_ids' => 'array', 'test_client_ids.*' => 'integer',
@@ -244,7 +244,11 @@ class MonetizationSettingsService
                 try {
                     app(BillingModeService::class)->providerContext($platform, $provider, true, $environment, 'premium_content');
                 } catch (\InvalidArgumentException $exception) {
-                    $label = $provider === 'kopokopo' ? 'M-Pesa · KopoKopo' : 'PawaPay';
+                    $label = match ($provider) {
+                        'kopokopo' => 'M-Pesa · KopoKopo',
+                        'clickpesa' => 'ClickPesa',
+                        default => 'PawaPay',
+                    };
 
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'checkout_policy.allowed_providers' => [

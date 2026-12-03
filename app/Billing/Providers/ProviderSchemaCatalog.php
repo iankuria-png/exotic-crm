@@ -2,6 +2,7 @@
 
 namespace App\Billing\Providers;
 
+use App\Billing\Providers\Schemas\ClickPesaSchema;
 use App\Billing\Providers\Schemas\DarajaSchema;
 use App\Billing\Providers\Schemas\DusuPaySchema;
 use App\Billing\Providers\Schemas\ElemiTechSchema;
@@ -28,6 +29,7 @@ final class ProviderSchemaCatalog
             new DarajaSchema(),
             new KopoKopoSchema(),
             new PawaPaySchema(),
+            new ClickPesaSchema(),
             new ElemiTechSchema(),
             new DusuPaySchema(),
             new NowPaymentsSchema(),

@@ -98,7 +98,7 @@ class ContactUnlockReadinessService
                         $platform,
                         $key,
                         true,
-                        $this->pricingService->checkoutEnvironment(),
+                        $this->pricingService->checkoutEnvironment() ?? ($key === 'clickpesa' ? 'production' : null),
                         BillingSurface::ContactUnlock->value
                     );
 
@@ -284,6 +284,7 @@ class ContactUnlockReadinessService
     {
         return match (strtolower($provider)) {
             'pawapay' => 'pawaPay',
+            'clickpesa' => 'ClickPesa',
             'kopokopo' => 'KopoKopo',
             default => $provider,
         };

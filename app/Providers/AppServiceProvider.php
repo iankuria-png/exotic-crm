@@ -59,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
             );
             $dispatcher->register($app->make(\App\Services\Routing\PawaPayRoutingExecutor::class), 'pawapay');
             
+            $dispatcher->register($app->make(\App\Services\Routing\ClickPesaRoutingExecutor::class), 'clickpesa');
+
             // Register M-Pesa STK executor
             $dispatcher->register(
                 $app->make(MpesaStkRoutingExecutor::class),

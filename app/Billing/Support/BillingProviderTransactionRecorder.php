@@ -95,6 +95,10 @@ class BillingProviderTransactionRecorder
 
         $transaction->forceFill([
             'normalized_status' => $this->resolveNormalizedSettlementStatus($transaction, $assessment),
+            ...($providerTypeKey === 'clickpesa' ? [
+                'provider_reported_transaction_id' => $providerPayload['id'] ?? $transaction->provider_reported_transaction_id,
+                'provider_status' => $providerPayload['status'] ?? $transaction->provider_status,
+            ] : []),
             'settled_amount' => $assessment['settled_amount'] ?? null,
             'settled_currency' => $assessment['settled_currency'] ?? null,
             'fee_amount' => $assessment['fee_amount'] ?? null,

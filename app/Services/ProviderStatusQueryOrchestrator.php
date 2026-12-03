@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Billing\Providers\ClickPesa\ClickPesaCollection;
 use App\Billing\Providers\PawaPay\PawaPayCompatibilityAdapter;
 use App\Billing\Providers\Pesapal\PesapalCompatibilityAdapter;
 use App\Billing\Support\BillingSurface;
@@ -32,11 +33,15 @@ class ProviderStatusQueryOrchestrator
         $payment->loadMissing(['platform']);
 
         $provider = $this->resolveProviderType($payment);
-        if (!in_array($provider, ['paystack', 'pesapal', 'pawapay', 'kopokopo'], true)) {
-            throw new InvalidArgumentException('Live provider checks are available only for Paystack, Pesapal, pawaPay, and KopoKopo payments.');
+        if (!in_array($provider, ['paystack', 'pesapal', 'pawapay', 'kopokopo', 'clickpesa'], true)) {
+            throw new InvalidArgumentException('Live provider checks are available only for Paystack, Pesapal, pawaPay, KopoKopo, and ClickPesa payments.');
         }
 
         $decision = $this->latestPinnedDecision($payment);
+        if ($provider === 'clickpesa' && (!$decision?->chosen_binding_id || !$decision->provider_profile_id
+            || $decision->environment !== 'production' || $payment->transaction_reference !== ClickPesaCollection::orderReference($payment))) {
+            throw new InvalidArgumentException('ClickPesa payment has no matching pinned collection.');
+        }
         if ($decision?->provider_profile_id) {
             $profile = $decision->providerProfile;
             if (! $profile || (int) $decision->market_id !== (int) $payment->platform_id
@@ -66,6 +71,7 @@ class ProviderStatusQueryOrchestrator
         }
 
         $verification = match ($provider) {
+            'clickpesa' => app(ClickPesaCollection::class)->verify($payment, $context['provider_credentials']),
             'kopokopo' => $this->kopoKopoCompatibilityAdapter->verify($payment, $context, $this->resolveKopoKopoLocation($payment)),
             'paystack' => $this->hostedCheckoutService->verifyPaystackTransaction(
                 $payment,
@@ -85,6 +91,7 @@ class ProviderStatusQueryOrchestrator
         };
 
         $providerReference = match ($provider) {
+            'clickpesa' => ClickPesaCollection::orderReference($payment),
             'kopokopo' => $this->resolveKopoKopoLocation($payment),
             'pesapal' => $this->resolvePesapalTrackingId($payment, $options),
             'pawapay' => $this->resolvePawaPayDepositId($payment, $options),
@@ -369,7 +376,7 @@ class ProviderStatusQueryOrchestrator
     private function expectedProviderReference(Payment $payment, string $provider): string
     {
         return match ($provider) {
-            'kopokopo' => trim((string) $payment->transaction_reference),
+            'kopokopo', 'clickpesa' => trim((string) $payment->transaction_reference),
             'pesapal' => trim((string) (
                 $payment->transaction_reference
                 ?? data_get($payment->raw_payload, 'pesapal.order_tracking_id')

@@ -235,15 +235,21 @@ class ContactUnlockCheckoutService
                     'phone' => $normalizedPhone,
                     'idempotency_key' => $idempotencyKey,
                     'description' => 'Contact unlock',
-                    'environment' => $checkoutEnvironment,
+                    'environment' => $checkoutEnvironment ?? ($providerKey === 'clickpesa' ? 'production' : null),
                 ], $request);
 
-                $intent->forceFill([
-                    'status' => VisitorContactUnlock::STATUS_PENDING_PAYMENT,
-                    'metadata_json' => array_merge($metadata, [
-                        'provider_action' => $this->publicAction($action),
-                    ]),
-                ])->save();
+                DB::transaction(function () use ($intent, $action): void {
+                    $locked = VisitorContactUnlock::whereKey($intent->id)->lockForUpdate()->firstOrFail();
+                    if ($locked->status !== VisitorContactUnlock::STATUS_INITIATED) {
+                        return;
+                    }
+                    $locked->update([
+                        'status' => VisitorContactUnlock::STATUS_PENDING_PAYMENT,
+                        'metadata_json' => array_merge($locked->metadata_json ?? [], [
+                            'provider_action' => $this->publicAction($action),
+                        ]),
+                    ]);
+                });
             } catch (Throwable $exception) {
                 $reference = 'cu_'.strtolower(Str::random(10));
                 $message = $this->publicCheckoutFailureMessage($exception, $providerKey, $checkoutEnvironment, $reference);

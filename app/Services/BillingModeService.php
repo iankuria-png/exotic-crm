@@ -111,6 +111,12 @@ class BillingModeService
             );
         }
 
+        if ($normalizedProvider === 'clickpesa'
+            && ($environment !== 'production' || !$resolvedBinding || (int) $resolvedProfile?->market_id !== (int) $platform->id
+                || strtoupper((string) $resolvedProfile?->country_code) !== 'TZ')) {
+            throw new InvalidArgumentException('ClickPesa requires a production profile and binding for this Tanzania site.');
+        }
+
         if ($requireEnabled && !(bool) ($providerConfig['enabled'] ?? false)) {
             throw new InvalidArgumentException('Selected provider is disabled for this market.');
         }
@@ -237,6 +243,15 @@ class BillingModeService
                 throw new InvalidArgumentException('Pesapal credentials are incomplete for the active environment.');
             }
 
+            return;
+        }
+
+        if ($provider === 'clickpesa') {
+            foreach (['client_id', 'api_key'] as $field) {
+                if (trim((string) ($credentials[$field] ?? '')) === '') {
+                    throw new InvalidArgumentException('ClickPesa Client ID and API key are required.');
+                }
+            }
             return;
         }
 
