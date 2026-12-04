@@ -501,6 +501,9 @@ class McpServer
 
     private function dashboardSummary(array $arguments, User $user): array
     {
+        if (isset($arguments['stream'])) {
+            return app(RevenueStreamReport::class)->report($arguments, $user);
+        }
         if ($this->preciseRevenue($arguments)) {
             return app(RevenueReportingService::class)->summary($arguments, $user);
         }
@@ -768,7 +771,7 @@ class McpServer
 
     private function resultFilters(array $arguments): array|object
     {
-        $filters = array_intersect_key($arguments, array_flip(['window', 'from', 'to', 'platform_id', 'reporting_currency', 'bucket']));
+        $filters = array_intersect_key($arguments, array_flip(['window', 'from', 'to', 'platform_id', 'reporting_currency', 'bucket', 'stream']));
 
         return $filters === [] ? (object) [] : $filters;
     }

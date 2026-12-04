@@ -473,7 +473,9 @@ class McpEndpointTest extends TestCase
         $summary = $tools->get('exotic_revenue_summary');
         $render = $tools->get('exotic_render_revenue_dashboard');
 
-        $this->assertSame(['window', 'metrics', 'customer_mix', 'visitor_revenue', 'insights'], $summary['outputSchema']['properties']['data']['required']);
+        // Stream reports return window and streams; dashboard reports return the remaining sections.
+        $this->assertSame(['window'], $summary['outputSchema']['properties']['data']['required']);
+        $this->assertArrayHasKey('streams', $summary['outputSchema']['properties']['data']['properties']);
         $this->assertSame('ui://exotic/revenue-dashboard/v1.html', $render['_meta']['ui']['resourceUri']);
         $this->assertSame(['model', 'app'], $render['_meta']['ui']['visibility']);
         $this->assertSame('ui://exotic/revenue-dashboard/v1.html', $render['_meta']['openai/outputTemplate']);

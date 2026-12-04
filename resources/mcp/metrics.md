@@ -22,3 +22,10 @@ source of truth; this is neither a live WordPress count nor active subscribers.
 Terms use an explicit deal duration, recognized catalogue duration, or actual
 activation-to-expiry interval. A missing expiry is open-ended. Every configured
 market is a legitimate property; secondary SEO properties are not deduplicated.
+
+## Revenue streams
+
+`exotic_revenue_summary` with `stream` reports one product, or `all` side by side:
+subscriptions, contact_unlocks, content_sales, gifts and passes. For content sales
+and gifts, `exotic_commission` is `gross_sales` minus the wallet credit given to the
+seller. A zero commission therefore means sellers were credited the full price.

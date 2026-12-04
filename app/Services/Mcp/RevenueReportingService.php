@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\MarketAuthorizationService;
 use App\Services\ReportingCurrencyService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class RevenueReportingService
@@ -20,14 +21,7 @@ final class RevenueReportingService
     public function report(array $arguments, User $user): array
     {
         $window = RevenueReportingWindow::fromArguments($arguments);
-        $platforms = Platform::query()->when(is_array($scope = $this->markets->resolveAccessiblePlatformIds($user)), fn ($q) => $q->whereIn('id', $scope));
-        if (isset($arguments['platform_id'])) {
-            $id = filter_var($arguments['platform_id'], FILTER_VALIDATE_INT);
-            if (! $id || (is_array($scope) && ! in_array($id, $scope, true)) || ! Platform::whereKey($id)->exists()) {
-                throw McpProtocolException::rpc(-32602, 'Requested platform is unavailable to this account.', 'invalid_params', 422);
-            }
-            $platforms->whereKey($id);
-        }
+        $platforms = $this->platforms($arguments, $user);
         if (isset($arguments['country'])) {
             $country = trim((string) $arguments['country']);
             if ($country === '' || mb_strlen($country) > 80) {
@@ -39,25 +33,7 @@ final class RevenueReportingService
         if (isset($arguments['country']) && $platforms->isEmpty()) {
             throw McpProtocolException::rpc(-32602, 'Country is unknown or outside this account scope.', 'invalid_params', 422);
         }
-        $rows = $this->query->rows()->whereIn('reported.platform_id', $platforms->pluck('id'))
-            ->where('reported.occurred_at', '>=', rtrim(rtrim($window->from->format('Y-m-d H:i:s.u'), '0'), '.'))
-            ->where('reported.occurred_at', '<', rtrim(rtrim($window->to->format('Y-m-d H:i:s.u'), '0'), '.'))
-            ->orderBy('reported.id')->limit(50001)->get();
-        if ($rows->count() > 50000) {
-            throw McpProtocolException::rpc(-32602, 'Reporting window exceeds 50,000 payment records; narrow the interval.', 'report_limit', 422);
-        }
-        $rows = $rows->map(function ($row) {
-            $date = CarbonImmutable::parse($row->occurred_at, 'UTC')->toDateString();
-            $normalized = $this->fx->normalizeEventRows([(object) [
-                'platform_id' => $row->platform_id, 'platform_country' => $row->country,
-                'currency' => $row->currency, 'amount' => $row->amount, 'event_date' => $date,
-            ]], 'USD', false);
-            $row->normalized_minor = $normalized['normalized_total'] === null ? null : (int) round($normalized['normalized_total'] * 100);
-            $row->native_minor = (int) round((float) $row->amount * 100);
-            $row->fx_stale = (bool) data_get($normalized, 'normalization_meta.stale');
-
-            return $row;
-        });
+        $rows = $this->rows($platforms->pluck('id'), $window);
         $included = $rows->where('disposition', 'included');
         $excluded = $rows->where('disposition', 'ambiguous_receipt');
         $categories = $included->groupBy('category')->map(fn ($group, $category) => ['category' => $category, ...$this->totals($group)])->values()->all();
@@ -105,6 +81,47 @@ final class RevenueReportingService
             // Private transient rows are removed by summary/trend/market presenters.
             '_rows' => $included, '_window' => $window,
         ];
+    }
+
+    /** Markets this account may read, narrowed to platform_id when given. */
+    public function platforms(array $arguments, User $user): Builder
+    {
+        $platforms = Platform::query()->when(is_array($scope = $this->markets->resolveAccessiblePlatformIds($user)), fn ($q) => $q->whereIn('id', $scope));
+        if (isset($arguments['platform_id'])) {
+            $id = filter_var($arguments['platform_id'], FILTER_VALIDATE_INT);
+            if (! $id || (is_array($scope) && ! in_array($id, $scope, true)) || ! Platform::whereKey($id)->exists()) {
+                throw McpProtocolException::rpc(-32602, 'Requested platform is unavailable to this account.', 'invalid_params', 422);
+            }
+            $platforms->whereKey($id);
+        }
+
+        return $platforms;
+    }
+
+    /** Eligible collections in a window, each converted once to USD cents. */
+    public function rows(Collection $platformIds, RevenueReportingWindow $window, ?array $categories = null): Collection
+    {
+        $rows = $this->query->rows()->whereIn('reported.platform_id', $platformIds)
+            ->where('reported.occurred_at', '>=', rtrim(rtrim($window->from->format('Y-m-d H:i:s.u'), '0'), '.'))
+            ->where('reported.occurred_at', '<', rtrim(rtrim($window->to->format('Y-m-d H:i:s.u'), '0'), '.'))
+            ->when($categories, fn ($q) => $q->whereIn('reported.category', $categories))
+            ->orderBy('reported.id')->limit(50001)->get();
+        if ($rows->count() > 50000) {
+            throw McpProtocolException::rpc(-32602, 'Reporting window exceeds 50,000 payment records; narrow the interval.', 'report_limit', 422);
+        }
+
+        return $rows->map(function ($row) {
+            $date = CarbonImmutable::parse($row->occurred_at, 'UTC')->toDateString();
+            $normalized = $this->fx->normalizeEventRows([(object) [
+                'platform_id' => $row->platform_id, 'platform_country' => $row->country,
+                'currency' => $row->currency, 'amount' => $row->amount, 'event_date' => $date,
+            ]], 'USD', false);
+            $row->normalized_minor = $normalized['normalized_total'] === null ? null : (int) round($normalized['normalized_total'] * 100);
+            $row->native_minor = (int) round((float) $row->amount * 100);
+            $row->fx_stale = (bool) data_get($normalized, 'normalization_meta.stale');
+
+            return $row;
+        });
     }
 
     public function summary(array $arguments, User $user): array
