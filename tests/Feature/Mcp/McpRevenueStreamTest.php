@@ -191,4 +191,39 @@ class McpRevenueStreamTest extends TestCase
         $this->rpc(['stream' => 'content_sales', 'bucket' => 'hour'])->assertJsonPath('error.code', -32602);
         $this->rpc(['stream' => 'invented'], null, false)->assertJsonPath('error.code', -32602);
     }
+
+    public function test_each_payment_uses_its_own_days_official_rate_and_the_source_is_named(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 4)->setTime(18, 12));
+        $tanzania = Platform::factory()->create(['name' => 'Tanzania', 'country' => 'Tanzania', 'currency_code' => 'TZS']);
+        $uganda = Platform::factory()->create(['name' => 'Uganda', 'country' => 'Uganda', 'currency_code' => 'UGX']);
+        $rate = fn (string $provider, string $currency, string $date, float $perUsd, ?string $bank = null) => DB::table('reporting_fx_rates')->insert([
+            'provider' => $provider, 'source_currency' => $currency, 'target_currency' => 'USD', 'rate_date' => $date, 'rate' => round(1 / $perUsd, 10),
+            'metadata' => json_encode(['authority_name' => $bank]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $rate('official', 'TZS', '2026-12-03', 2681.0514, 'Bank of Tanzania');
+        $rate('official', 'TZS', '2026-12-04', 2680.544, 'Bank of Tanzania');
+        $rate('currencyapi', 'TZS', '2026-12-03', 2658);
+        $rate('currencyapi', 'UGX', '2026-12-03', 4290);
+        foreach ([10000, 10000] as $amount) {
+            $this->payment($tanzania, 'visitor_contact_unlock', $amount, ['completed_at' => '2026-12-03 10:00:00']);
+        }
+        foreach ([15000, 15000, 15000, 15000, 15000, 15000, 15000, 15000, 15000] as $amount) {
+            $this->payment($tanzania, 'visitor_contact_unlock', $amount, ['completed_at' => '2026-12-04 10:00:00']);
+        }
+        $this->payment($uganda, 'visitor_contact_unlock', 42900, ['completed_at' => '2026-12-04 10:00:00']);
+
+        $data = $this->rpc(['stream' => 'contact_unlocks', 'from' => '2026-12-03', 'to' => '2026-12-04'])->assertOk()->json('result.structuredContent.data');
+
+        $byCountry = collect($data['streams'][0]['countries'])->keyBy('country');
+        $this->assertSame(11, $byCountry['Tanzania']['transactions']['successful']);
+        $this->assertEquals(['TZS' => 155000], $byCountry['Tanzania']['gross_sales']['local']);
+        $this->assertEqualsWithDelta(57.82, $byCountry['Tanzania']['gross_sales']['usd'], 0.05);
+
+        $rates = collect($data['exchange_rates'])->keyBy('currency');
+        $this->assertSame(['official', 'Bank of Tanzania', '2026-12-03', '2026-12-04', 0],
+            array_values(array_intersect_key($rates['TZS'], array_flip(['basis', 'source_name', 'rate_date_from', 'rate_date_to', 'carried_forward_days']))));
+        $this->assertEqualsWithDelta(2680.6, $rates['TZS']['local_per_unit'], 0.1);
+        $this->assertSame(['fallback', 'CurrencyAPI', 1], [$rates['UGX']['basis'], $rates['UGX']['source_name'], $rates['UGX']['carried_forward_days']]);
+    }
 }

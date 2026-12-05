@@ -75,13 +75,16 @@ final class RevenueStreamReport
         $count = array_sum(array_map(fn ($report) => count($report['countries']), $reports));
         $partial = $settled->contains(fn ($row) => $row->normalized_minor === null || $row->disposition !== 'included' || $row->funding === 'unknown');
 
-        return ['window' => $window->serialize() + ['bucket' => $bucket], 'streams' => $reports, '_report_meta' => [
+        $included = $settled->where('disposition', 'included');
+
+        return ['window' => $window->serialize() + ['bucket' => $bucket], 'exchange_rates' => $this->collections->exchangeRates($included), 'streams' => $reports, '_report_meta' => [
             'result_state' => $count === 0 ? 'no_data' : ($partial ? 'partial' : 'complete'),
             'row_count' => $count,
             'caveats' => [
                 'gross_sales is new money received from customers, before payment-provider fees. Purchases made with wallet credit are counted as successful but valued separately as paid_from_wallet.',
                 'For content_sales and gifts, exotic_commission is gross_sales minus seller_earnings. Sellers are credited in Exotic wallet credit, so what they later spend on Exotic appears as paid_from_wallet in the stream they spend it on. Other streams have no seller share.',
                 'Successful payments are dated by completion; pending and failed payments by when they were started. Pending subscriptions include payment links nobody has paid.',
+                'exchange_rates shows the source and date behind every usd figure. basis=official is the central bank; fallback is a market rate used because no official rate was available; market is the rate in use before December 2026. carried_forward_days above 0 means the latest published rate was used for later payments.',
                 'A null usd means a rate is missing, and null seller figures mean a sale has no settlement record. Neither means zero.',
             ],
         ]];

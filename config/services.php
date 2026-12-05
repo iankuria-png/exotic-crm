@@ -272,6 +272,33 @@ return [
         'base_url' => env('CURRENCYAPI_BASE_URL', 'https://api.currencyapi.com/v3'),
         'allow_user_override' => filter_var(env('REPORTING_FX_ALLOW_USER_OVERRIDE', true), FILTER_VALIDATE_BOOL),
         'stale_days' => (int) env('REPORTING_FX_STALE_DAYS', 7),
+        // Central bank rates for USD reporting. Earlier payments keep the rates already reported.
+        'official' => [
+            'base_url' => env('OFFICIAL_FX_BASE_URL', 'https://api.frankfurter.dev/v2'),
+            'from' => '2026-12-01',
+            'authorities' => [
+                'AOA' => ['BNA', 'National Bank of Angola'],
+                'BIF' => ['BRB', 'Bank of the Republic of Burundi'],
+                'BWP' => ['BOB', 'Bank of Botswana'],
+                'CDF' => ['BCCCD', 'Central Bank of the Congo'],
+                'DZD' => ['BOA', 'Bank of Algeria'],
+                'EGP' => ['CBE', 'Central Bank of Egypt'],
+                'ETB' => ['NBE', 'National Bank of Ethiopia'],
+                'GHS' => ['BOG', 'Bank of Ghana'],
+                'GMD' => ['CBG', 'Central Bank of The Gambia'],
+                'KES' => ['CBK', 'Central Bank of Kenya'],
+                'MAD' => ['BAM', 'Bank Al-Maghrib'],
+                'MGA' => ['BFM', 'Central Bank of Madagascar'],
+                'MWK' => ['RBM', 'Reserve Bank of Malawi'],
+                'MZN' => ['BM', 'Bank of Mozambique'],
+                'NGN' => ['CBN', 'Central Bank of Nigeria'],
+                'RWF' => ['BNRRW', 'National Bank of Rwanda'],
+                'TND' => ['BCT', 'Central Bank of Tunisia'],
+                'TZS' => ['BOTA', 'Bank of Tanzania'],
+                'XOF' => ['BCEAO', 'Central Bank of West African States'],
+                'ZMW' => ['BOZ', 'Bank of Zambia'],
+            ],
+        ],
     ],
 
     'nominatim' => [

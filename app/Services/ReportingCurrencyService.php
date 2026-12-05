@@ -160,6 +160,7 @@ class ReportingCurrencyService
                 $rateDate = $date;
                 $provider = 'identity';
                 $rateStale = false;
+                $source = null;
             } else {
                 $snapshot = $this->resolveRate($currency, $target, $date, $settings, $allowLiveFetch);
 
@@ -173,6 +174,8 @@ class ReportingCurrencyService
                         'rate_date' => null,
                         'normalized_amount' => null,
                         'stale' => false,
+                        'basis' => 'missing',
+                        'source_name' => null,
                     ];
                     continue;
                 }
@@ -181,6 +184,11 @@ class ReportingCurrencyService
                 $rateDate = $snapshot->rate_date?->toDateString() ?: $date;
                 $provider = (string) $snapshot->provider;
                 $rateStale = $rateDate !== $date;
+                $source = match ($provider) {
+                    'manual' => 'Entered in CRM settings',
+                    OfficialFxRateService::PROVIDER => (string) data_get($snapshot->metadata, 'authority_name', 'Central bank'),
+                    default => 'CurrencyAPI',
+                };
             }
 
             $converted = round($amount * $rate, 2);
@@ -195,6 +203,13 @@ class ReportingCurrencyService
                 'provider' => $provider,
                 'normalized_amount' => $converted,
                 'stale' => $rateStale,
+                'basis' => match ($provider) {
+                    'identity' => 'no_conversion',
+                    'manual', OfficialFxRateService::PROVIDER => $provider,
+                    // Central bank rates are loaded only against the dollar, from their start date.
+                    default => $target === 'USD' && $date >= (string) config('services.reporting_fx.official.from') ? 'fallback' : 'market',
+                },
+                'source_name' => $source,
             ];
         }
 
@@ -302,6 +317,7 @@ class ReportingCurrencyService
                     'rate_date' => null,
                     'normalized_amount' => null,
                     'stale' => false,
+                    'basis' => 'missing',
                     'resolution_status' => $resolution['status'],
                     'resolution_reason' => $resolution['reason'],
                 ];
@@ -366,6 +382,7 @@ class ReportingCurrencyService
                 'as_of' => end($asOfDates) ?: null,
                 'target_currency' => $target,
                 'rows' => $normalizedRows,
+                'rates_used' => FxRateUsage::summarise($normalizedRows),
                 'currency_aliases' => $aliasRows,
                 'missing_currency_reasons' => $missingDetails,
             ],
@@ -449,26 +466,20 @@ class ReportingCurrencyService
         $staleDays = max(0, (int) ($settings['stale_days'] ?? 7));
         $fromDate = Carbon::parse($date)->subDays($staleDays)->toDateString();
 
-        // Manual overrides take precedence: exact date match for the (source, target) pair.
-        $manual = ReportingFxRate::query()
-            ->where('provider', 'manual')
-            ->where('source_currency', $sourceCurrency)
-            ->where('target_currency', $targetCurrency)
-            ->whereDate('rate_date', $date)
-            ->first();
-
-        if ($manual) {
-            return $this->fxRateCache[$cacheKey] = $manual;
-        }
-
-        $cached = ReportingFxRate::query()
-            ->where('provider', $provider)
+        $candidates = ReportingFxRate::query()
+            ->whereIn('provider', ['manual', OfficialFxRateService::PROVIDER, $provider])
             ->where('source_currency', $sourceCurrency)
             ->where('target_currency', $targetCurrency)
             ->whereDate('rate_date', '<=', $date)
             ->whereDate('rate_date', '>=', $fromDate)
             ->orderByDesc('rate_date')
-            ->first();
+            ->get();
+
+        // A manual rate covers only its own date. Then the central bank: banks skip weekends and
+        // holidays, so the last published rate stands until it is too old for the market rate.
+        $cached = $candidates->first(fn (ReportingFxRate $rate) => $rate->provider === 'manual' && $rate->rate_date->toDateString() === $date)
+            ?? $candidates->firstWhere('provider', OfficialFxRateService::PROVIDER)
+            ?? $candidates->firstWhere('provider', $provider);
 
         if ($cached) {
             return $this->fxRateCache[$cacheKey] = $cached;
@@ -610,6 +621,7 @@ class ReportingCurrencyService
                     'rate_date' => null,
                     'normalized_amount' => null,
                     'stale' => false,
+                    'basis' => 'missing',
                     'resolution_status' => $resolution['status'],
                     'resolution_reason' => $resolution['reason'],
                 ];

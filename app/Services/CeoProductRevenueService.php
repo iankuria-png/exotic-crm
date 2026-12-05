@@ -79,6 +79,7 @@ final class CeoProductRevenueService
             $row->native_minor = (int) round($row->amount * 100);
             $row->normalized_minor = $money['normalized_total'] === null ? null : (int) round($money['normalized_total'] * 100);
             $row->fx_stale = (bool) data_get($money, 'normalization_meta.stale');
+            $row->fx_rate = data_get($money, 'normalization_meta.rows.0');
 
             return $row;
         });
@@ -137,6 +138,7 @@ final class CeoProductRevenueService
             'selected' => $total + ['change_percent' => $this->change($total, $priorTotal)], 'prior' => $priorTotal,
             'today' => $this->money($periods['today'], $target), 'week' => $this->money($periods['week'], $target), 'month' => $this->money($periods['month'], $target),
             'period_windows' => collect($intervals)->map(fn ($b) => $this->window(...$b))->all(),
+            'exchange_rates' => FxRateUsage::summarise($selected->pluck('fx_rate')),
             'products' => $products, 'markets' => $countries,
             ...($request->boolean('analysis') ? ['collections' => $this->collections($request, $cash, $included->where('funding', 'wallet_redemption'), $intervals, $requestedEnd, $target)] : []),
             'coverage' => [

@@ -1,0 +1,130 @@
+---
+title: Official exchange rates and cash received
+objective: Julian can see which exchange rate produced every USD figure, and can see estimated and confirmed cash separately from it.
+status: awaiting review
+owner: Ian Kuria
+date: 2026-12-05
+scope: MCP reporting SQL fix, central bank rates with labels, cash estimates and confirmed payouts
+non_goals:
+  - no change to what customers pay or to checkout currency
+  - no restating of months before December 2026
+  - no Malawi, Burundi, Libya or Sudan cash rates until Finance validates them
+---
+
+## What this delivers
+
+Julian sent two requests on 4 December. They need two separate numbers:
+
+- **Official USD value:** what a payment was worth at the central bank's rate that day.
+- **Cash value:** how many dollars reach the company after the money is moved out of the country.
+
+The work ships in three parts. Each can go live without the next.
+
+<Table title="The three parts" columns={["Part","What changes","Why this order"]} rows={[
+  ["A. Fix the MCP reporting SQL","USD totals stop counting unconverted CFA and birr as dollars","It is wrong in production now: Senegal shows $3,773,875 for 4 Nov to 3 Dec, against about $6,234 on the CEO dashboard"],
+  ["B. Official rates with labels","Central bank rates come first; every figure names its source and date","Answers the second email. It moves 30-day revenue by only about $106 on $65,313, so the gain is traceability"],
+  ["C. Cash received","Estimates for hard-to-settle markets, replaced by real payouts","Answers the first email. The current gap is about $330 a month, mostly Nigeria and Ethiopia"]
+]} />
+
+<Wireframe title="CEO dashboard after parts B and C" surface="desktop" caption="The rate list opens from the existing line under the dashboard header. Cash sits in its own panel and is never added to revenue. Figures are illustrative." html="<div style='display:flex;flex-direction:column;gap:12px;color:var(--wf-ink);font-size:13px'><div style='display:flex;justify-content:space-between;color:var(--wf-muted);font-size:12px'><span>Window: 1 to 4 Dec 2026</span><span style='color:var(--wf-accent)'>Rates: 8 official, 1 substitute</span></div><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:12px'><div style='font-weight:600;margin-bottom:8px'>Exchange rates used</div><div style='display:grid;grid-template-columns:1fr 2fr 1fr 2fr;gap:6px'><span style='color:var(--wf-muted)'>Currency</span><span style='color:var(--wf-muted)'>Source</span><span style='color:var(--wf-muted)'>Per US$1</span><span style='color:var(--wf-muted)'>Rate date</span><span>TZS</span><span>Bank of Tanzania</span><span>2,680.61</span><span>3 to 4 Dec</span><span>GHS</span><span>Bank of Ghana</span><span>11.81</span><span style='color:var(--wf-warn)'>3 Dec, carried forward</span><span>UGX</span><span style='color:var(--wf-warn)'>CurrencyAPI, substitute</span><span>4,290.00</span><span>3 Dec</span></div></div><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:12px'><div style='font-weight:600;margin-bottom:8px'>Cash received</div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px'><span style='color:var(--wf-muted)'>Market</span><span style='color:var(--wf-muted)'>Official value</span><span style='color:var(--wf-muted)'>Estimated cash</span><span style='color:var(--wf-muted)'>Confirmed cash</span><span>Ethiopia</span><span>$451.88</span><span>$109.27</span><span style='color:var(--wf-ok)'>$237.33</span><span>Nigeria</span><span>$2,517.00</span><span>$2,374.95</span><span>None yet</span></div></div></div>" />
+
+## What was checked
+
+- **Official source:** [Frankfurter](https://frankfurter.dev) republishes central bank rates free, without a key, and names the bank. Its named-bank figures matched the published ones for Ghana, Nigeria (3 Dec) and Kenya (Julian's KES 30,900 gives the same $237.33).
+- **Direct connections rejected:** Kenya's site blocks automated requests, and the Uganda, Zambia and Rwanda pages returned no readable rate.
+- **Coverage:** official sources exist for 14 currencies with revenue, about 88% of the last 30 days. USD is another 7.5%. Uganda (4.2%) has no official source there and uses CurrencyAPI, labelled as a substitute.
+- **Tanzania:** Julian's 11 unlocks were TZS 20,000 on 3 December and TZS 135,000 on 4 December.
+
+<Callout tone="warn" title="Always name the bank" body="Without a `providers` filter Frankfurter blends many banks: Tanzania returns 2,679.18 instead of 2,680.544. Several banks in one request are blended too. Request **one currency and one bank per call**." />
+
+<Callout tone="decision" title="Which rate applies to a payment" body="The latest rate dated on or before the payment's UTC date, the basis reports already use. If the bank has not published for that day, the previous rate is used and labelled **carried forward**. The official figure replaces it when published. Once stored, an official rate is never overwritten." />
+
+<Callout tone="decision" title="Cash rates live in their own table" body="Julian's starter rates must not go into `reporting_fx_rates`. A manual row there overrides the official rate for that date on every report." />
+
+## Build base
+
+The main checkout is 44 commits behind `origin/main` and has over 700 changed files from other work. Build from a clean snapshot of `origin/main` at `3e91bebe`, which is what production runs. Approving this plan approves that snapshot. `RevenueStreamReport.php` exists only there. Each part is committed on its own with its changelog entry and matching `public/build`, then deployed separately with Ian's approval.
+
+## Part A: fix the reporting SQL
+
+<Steps items={[
+  {"title":"A1. Write failing tests for the three faults","reuses":"`AiFoundationTest::payment()` helper and its CFA test","adds":"`tests/Feature/ReportingViewsUsdTest.php` with: `test_cfa_in_senegal_converts` (CFA 1,000 at XOF 0.00165 gives 1.65 in `vw_mcp_revenue_rollup`); `test_birr_alias_converts` (BIR 1,000 at ETB 0.0062 gives 6.20); `test_gambia_cfa_converts` (uses XOF in `vw_payments_usd`); `test_old_rate_still_converts_when_history_has_gaps`; `test_missing_rate_is_null_not_one_to_one` (amount_usd is null and `payments_without_rate` is 1); `test_official_rate_wins_over_currencyapi`","files":"tests/Feature/ReportingViewsUsdTest.php","verify":"`/usr/local/opt/php@8.2/bin/php artisan test --filter=ReportingViewsUsdTest` fails on every test"},
+  {"title":"A2. Rebuild four views in one migration","reuses":"view definitions and `canonicalCurrencyExpression()` from `2026_10_03_150010` and `2026_10_03_150020`","adds":"new migration that recreates `vw_mcp_revenue_rollup`, `vw_payments_usd`, `vw_market_revenue` and `vw_agent_perf`. Add Gambia (`Gambia`, `The Gambia`, `GM`, `GMB`) to the XOF list. USD converts at 1. A missing rate gives NULL instead of 1. Pick the rate in this order: manual for that exact date; `official` no more than 5 days old; otherwise the newest CurrencyAPI rate on or before the date, with no age limit, because older history has gaps. Add `payments_without_rate` to the three aggregate views. `down()` runs the two older migrations' `up()`","files":"database/migrations/2026_12_05_100000_fix_usd_conversion_in_reporting_views.php","verify":"A1 tests and `AiFoundationTest` and `SendLoveContractTest` pass. `VisitorRevenueSeparationTest` has a MySQL-only check that may rely on the 1-to-1 fallback; give it a rate row if so. Run the migration on local MySQL as well as SQLite"},
+  {"title":"A3. Document the new column and deploy","reuses":"the `crm-deploy` process in exotic-ops","adds":"`payments_without_rate` in the AI schema prompt and in the MCP reporting notes","files":"app/Http/Controllers/CRM/AiInsightsController.php, resources/mcp/reporting-views.md","verify":"rerun the 4 Nov to 3 Dec query on production: Senegal is near $6,300, not $3.77 million"}
+]} />
+
+## Part B: official rates with labels
+
+<Steps items={[
+  {"title":"B1. Fetch and store central bank rates","reuses":"`reporting_fx_rates` (no schema change) and the pattern of `ReportingFxRefreshService`","adds":"`OfficialFxRateService::refresh(?string $from = null, bool $dryRun = false): array` and command `crm:refresh-official-rates {--from=} {--dry-run}`. Request: `GET /v2/rates?base=USD&quotes=TZS&from=…&to=…&providers=BOTA`, 10s timeout. Store `provider='official'`, `rate=round(1/value,10)`, the returned `date` as `rate_date`, and metadata `authority`, `authority_name`, `units_per_usd`, `via='frankfurter'`. Insert only. Default window is the last 5 days, never before `official_from` = 2026-12-01. One bank failing must not stop the others. Log an error if an in-use currency has had no official rate for 5 days","files":"app/Services/OfficialFxRateService.php, app/Console/Commands/RefreshOfficialFxRates.php, config/services.php, app/Console/Kernel.php","verify":"`OfficialFxRateTest` with `Http::fake`: stores 0.0003730586 for 2680.544; keeps a stored rate on a second run; continues after one HTTP 500; stores nothing dated before 1 December. Schedule every 6 hours with `withoutOverlapping`, `onOneServer`, `runInBackground`"},
+  {"title":"B2. Use official rates first","reuses":"`ReportingCurrencyService::resolveRate()` and its request memo","adds":"order: manual for the exact date, official within `stale_days`, then the current CurrencyAPI path. Each conversion row gains `basis` (`official`, `substitute`, `manual`, `identity`), `source_name` and `carried_forward`","files":"app/Services/ReportingCurrencyService.php","verify":"`ReportingCurrencyServiceTest`: official beats CurrencyAPI on the same day; an official rate 6 days old loses to CurrencyAPI; a November payment still uses CurrencyAPI; all existing FX tests pass"},
+  {"title":"B3. Summarise the rates behind each total","reuses":"`normalization_meta`, which the MCP keeps after removing per-payment rows","adds":"`FxRateUsage::summarise(iterable $rows): array`, one entry per currency and basis: `currency`, `basis`, `source_name`, `local_per_usd` (local total divided by USD total), `rate_date_from`, `rate_date_to`, `carried_forward`. Expose as `normalization_meta.rates_used`, and once per response as `fx_rates_used` from `RevenueReportingService` and `RevenueStreamReport`","files":"app/Services/FxRateUsage.php, app/Services/ReportingCurrencyService.php, app/Services/Mcp/RevenueReportingService.php, app/Services/Mcp/RevenueStreamReport.php, resources/mcp/metrics.md","verify":"`McpRevenueStreamTest`: the Tanzania fixture names Bank of Tanzania and both dates; a Uganda fixture says `substitute`"},
+  {"title":"B4. Show the rates on the CEO dashboard","reuses":"the window row in `CeoDashboard.jsx` and its `normalizationMeta`","adds":"`FxRatesUsed` component: a summary button that opens the table in the wireframe. It also covers missing rates. Other pages keep `FxNormalizationNotice`","files":"resources/js/components/dashboard/FxRatesUsed.jsx, resources/js/pages/CeoDashboard.jsx, public/build","verify":"new case in `tests/browser/ceo-revenue.spec.js` at desktop and 375px; `npm run build` from the clean snapshot"},
+  {"title":"B5. Backfill December and replay Tanzania","reuses":"the B1 command","adds":"run `crm:refresh-official-rates --from=2026-12-01 --dry-run`, then without `--dry-run`, then clear the CEO dashboard cache","files":"no code","verify":"the replay in Verification below"}
+]} />
+
+## Part C: cash received
+
+A payment's cash value is an estimate until a confirmed payout covers it. After that, it is its share of the dollars received and no longer changes.
+
+Payouts are round amounts that rarely match whole payments, so a payout covers the **oldest uncovered payments first** and can cover part of the last one. The uncovered part stays an estimate.
+
+<DataModel name="cash_rates" fields={[
+  {"name":"currency","type":"string(8)"},
+  {"name":"local_per_usd","type":"decimal(18,6)"},
+  {"name":"effective_date","type":"date"},
+  {"name":"source_name, source_url","type":"string"},
+  {"name":"settlement_route","type":"string"},
+  {"name":"confidence","type":"string","note":"actual, quote, estimate or low"},
+  {"name":"needs_refresh","type":"boolean","note":"true for South Sudan"},
+  {"name":"created_by","type":"user id, nullable"}
+]} relations={["add-only: a new rate is a new row, and the latest row per currency applies"]} />
+
+<DataModel name="cash_settlements" fields={[
+  {"name":"platform_id, currency, local_amount","type":"market, string(8), decimal(15,2)"},
+  {"name":"covers_from","type":"date","note":"oldest payment date this payout can cover"},
+  {"name":"settled_on, route, reference","type":"date, string, string","note":"reference is unique per market"},
+  {"name":"received_amount, received_currency","type":"decimal(15,2), string(8)","note":"net, after fees"},
+  {"name":"received_usd, usd_rate_source","type":"decimal(15,2), string","note":"frozen when confirmed"},
+  {"name":"confirmed_by, confirmed_at","type":"user id, timestamp"},
+  {"name":"voided_by, voided_at, void_reason","type":"nullable"}
+]} relations={["cash_settlement_payments: settlement_id, payment_id, local_covered, usd_share. The total covered for a payment never exceeds its amount. Voiding deletes these rows and keeps a copy on the settlement"]} />
+
+<Steps items={[
+  {"title":"C1. Create the tables and load the seven starter rates","reuses":"the rates, links and dates in Julian's email","adds":"ETB 210.68 (actual), DZD 253.33 (quote), SSP 7762.5 (estimate, needs refresh), AOA 1200 (low), ZWG 33 (quote), MZN 76.15 (estimate), NGN 1467 (quote)","files":"database/migrations/2026_12_05_110000_create_cash_tables.php, app/Models/CashRate.php, app/Models/CashSettlement.php","verify":"`CashValueTest::test_etb_50000_estimates_237_33`"},
+  {"title":"C2. Calculate estimated and confirmed cash","reuses":"`RevenueReportingQuery` with `funding = new_cash`, so cash and revenue cover the same payments","adds":"`CashValueService::report(RevenueReportingWindow $window, Collection $platformIds): array`, returning per market `official_usd`, `estimated_usd`, `confirmed_usd` and the cash rate used. Payments from 1 November 2026 only, so the ETB 50,000 payout has payments to cover. USD payments need no estimate","files":"app/Services/Cash/CashValueService.php","verify":"tests: a new starter rate changes estimates but not confirmed cash; shares add up to `received_usd` to the cent"},
+  {"title":"C3. Let Finance confirm a payout","reuses":"`role:admin,sub_admin` route middleware and existing form components","adds":"a Cash payouts page: choose the market and start date, enter the local amount paid out and what arrived, then preview the payments it covers before saving. Saving locks those payments while it allocates. KES is converted with the stored official rate for `settled_on`. Corrections void the payout and enter it again","files":"app/Http/Controllers/CRM/CashSettlementController.php, routes/api.php, resources/js/pages/CashPayouts.jsx","verify":"`CashSettlementTest`: oldest payments are covered first and the last one partly; 422 if uncovered payments total less than the payout; two simultaneous payouts cannot cover the same money; voiding releases the payments; sales users get 403"},
+  {"title":"C4. Show cash to Julian","reuses":"the CEO route group and the MCP tool registry","adds":"the Cash received panel and MCP tool `exotic_cash_position` (minimum role `sub_admin`). Both label estimated and confirmed cash separately","files":"resources/js/components/dashboard/CashReceivedPanel.jsx, app/Http/Controllers/CRM/CeoDashboardController.php, app/Services/Mcp/ToolRegistry.php, app/Services/Mcp/McpServer.php, config/mcp.php","verify":"the panel and the MCP return the same totals for one window; connectors must refresh their tool list"}
+]} />
+
+<Endpoint method="POST" path="/api/crm/cash-settlements" auth="CRM session with role admin or sub_admin; the market must be one the user can access" request={{"platform_id":8,"covers_from":"2026-11-01","local_amount":50000,"currency":"ETB","settled_on":"2026-12-04","route":"string","received_amount":30900,"received_currency":"KES","reference":"string"}} response={{"id":1,"received_usd":237.33,"usd_rate_source":"Central Bank of Kenya, 4 Dec 2026, 130.20"}} errors="403 wrong role or market; 409 reference reused; 422 not enough uncovered payments, or no official rate for that date" />
+
+<Risks items={[
+  {"risk":"Frankfurter is unavailable or stops carrying a bank","impact":"medium","likelihood":"possible","mitigation":"the last official rate carries for 5 days, then CurrencyAPI takes over with a substitute label. Both states are visible"},
+  {"risk":"A day's USD total moves slightly after the bank publishes","impact":"low","likelihood":"likely","mitigation":"the total is labelled carried forward until then"},
+  {"risk":"Finance does not record payouts, so cash stays estimated","impact":"high","likelihood":"possible","mitigation":"agree an owner before building part C (question 2)"},
+  {"risk":"Julian's Tanzania rate (2,681.33) is not in the source data, which has 2,680.544 for 4 December","impact":"low","likelihood":"likely","mitigation":"it changes his TZS 155,000 example by one cent; ask Julian which Bank of Tanzania page it came from"}
+]} />
+
+## Verification
+
+1. **Reporting SQL:** on production, total `vw_mcp_revenue_rollup` by market for 4 Nov to 3 Dec. No market is more than 2% from a CEO dashboard figure for the same dates and payments.
+2. **Tanzania replay:** in the MCP, request Tanzania contact unlocks from 2026-12-03 00:00 to 2026-12-04 21:12 EAT. Expect 11 unlocks, TZS 155,000 and **$57.82**, allowing $0.02 for rounding. The response names Bank of Tanzania with 3 and 4 December.
+3. **Substitute label:** Uganda shows CurrencyAPI as a substitute on both the dashboard and the MCP.
+4. **Cash:** on a test copy, enter the ETB 50,000 payout as KES 30,900 on 4 December, covering payments from 1 November. Confirmed cash is **$237.33**. Change the Ethiopia starter rate and confirm it stays $237.33.
+
+<Questions items={[
+  {"id":"scope","q":"What should be built first?","mode":"single","why":"Part C needs someone in Finance to record payouts, or it never gets past estimates.","options":[
+    {"label":"A and B now, C once Finance agrees","detail":"Fixes the wrong SQL totals and answers Julian's second email straight away.","recommended":true},
+    {"label":"All three together","detail":"Answers both emails at once, but the cash panel may show only estimates."},
+    {"label":"A only","detail":"Fixes the wrong SQL totals and leaves both of Julian's requests open."}
+  ]},
+  {"id":"finance","q":"Who will confirm payouts in the CRM?","mode":"single","why":"The CRM has no Finance role, so this decides who can open the payouts page.","options":[
+    {"label":"Admins and sub-admins","detail":"Uses roles that already exist.","recommended":true},
+    {"label":"A short list of named people","detail":"Tighter control, but needs a new permission."}
+  ]},
+  {"id":"history","q":"Should official rates apply before December?","mode":"single","why":"Going back changes USD totals already sent in weekly scorecards.","options":[
+    {"label":"From 1 December 2026","detail":"Covers Julian's test case and leaves earlier reports as sent.","recommended":true},
+    {"label":"From 1 January 2026","detail":"One basis for the whole year, but past totals shift slightly."}
+  ]}
+]} />

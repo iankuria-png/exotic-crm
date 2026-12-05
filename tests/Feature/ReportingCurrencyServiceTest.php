@@ -56,6 +56,22 @@ class ReportingCurrencyServiceTest extends TestCase
         $this->assertSame(1000.0, (float) $payment->amount);
     }
 
+    public function test_the_official_rate_comes_first_until_it_is_too_old(): void
+    {
+        config(['services.reporting_fx.enabled' => true, 'services.reporting_fx.stale_days' => 5]);
+        foreach ([['official', '2026-12-03', 0.0004], ['currencyapi', '2026-12-04', 0.0005], ['currencyapi', '2026-12-09', 0.0006], ['currencyapi', '2026-11-20', 0.0007]] as [$provider, $date, $rate]) {
+            ReportingFxRate::query()->create(['provider' => $provider, 'source_currency' => 'TZS', 'target_currency' => 'USD', 'rate_date' => $date,
+                'rate' => $rate, 'fetched_at' => now(), 'metadata' => ['authority_name' => 'Bank of Tanzania']]);
+        }
+        $row = fn (string $date) => app(ReportingCurrencyService::class)
+            ->normalizeBreakdown(['TZS' => 10000], now()->parse($date), 'USD', false)['normalization_meta']['rows'][0];
+
+        $this->assertSame([4.0, 'official', 'Bank of Tanzania', true], [$row('2026-12-04')['normalized_amount'], $row('2026-12-04')['basis'], $row('2026-12-04')['source_name'], $row('2026-12-04')['stale']]);
+        $this->assertSame([6.0, 'fallback', 'CurrencyAPI'], [$row('2026-12-09')['normalized_amount'], $row('2026-12-09')['basis'], $row('2026-12-09')['source_name']]);
+        // Before central bank rates began, the market rate is the normal basis, not a fallback.
+        $this->assertSame([7.0, 'market'], [$row('2026-11-20')['normalized_amount'], $row('2026-11-20')['basis']]);
+    }
+
     public function test_missing_rate_marks_normalization_partial(): void
     {
         config(['services.reporting_fx.enabled' => true]);

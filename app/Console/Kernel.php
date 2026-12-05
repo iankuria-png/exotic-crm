@@ -508,6 +508,15 @@ class Kernel extends ConsoleKernel
             ->runInBackground()
             ->sendOutputTo(storage_path('logs/crm_refresh_fx_rates.log'));
 
+        // Central banks publish at different times of day, so new rates are collected as they appear.
+        $schedule->command('crm:refresh-official-rates')
+            ->name('crm_refresh_official_rates')
+            ->cron('12 */6 * * *')
+            ->withoutOverlapping(15)
+            ->onOneServer()
+            ->runInBackground()
+            ->sendOutputTo(storage_path('logs/crm_refresh_official_rates.log'));
+
         $schedule->command('crm:recover-paid-service')->name('crm_recover_paid_service')->everyMinute()->withoutOverlapping(10)->onOneServer()->runInBackground()->sendOutputTo(storage_path('logs/crm_recover_paid_service.log'));
 
         $schedule->command('crm:recover-payment-client-links')

@@ -6,7 +6,16 @@ const prior_window = { from: '2026-09-25T00:00:00+03:00', to: '2026-10-24T12:00:
 const products = [['subscription', 'Subscription revenue', 67670.26, 4142, 9.3], ['contact_unlock', 'Contact unlocks', 1825.19, 459, 14.7], ['premium_content_sale', 'Content sales', 624.64, 84, 211.2], ['send_love', 'Gifts', 28.65, 6, 97.2], ['passes', 'Passes', 0, 0, null]].map(([key, label, amount, count, change_percent]) => ({ key, label, ...money(amount, count), share_percent: 100 * amount / 70148.74, change_percent, wallet_funded: money(key === 'passes' ? 4.44 : 0, key === 'passes' ? 1 : 0) }));
 const site = (id, name, amount) => ({ platform_id: id, name, currency: 'USD', country: 'Kenya', ...money(amount, 500), today: money(400), week: money(400), change_percent: 12.4, targets: [{ period: 'weekly', target: 300, target_currency: 'USD', actual: money(400), percentage: 133.3 }] });
 const markets = [{ key: 'kenya', country: 'Kenya', ...money(40000, 2200), change_percent: 13.5, today: money(800), week: money(800), platforms: [site(1, 'Kenya primary', 25000), site(2, 'Kenya secondary', 15000)] }, { key: 'ghana', country: 'Ghana', ...money(30148.74, 2491), change_percent: -4.3, today: money(801.24), week: money(801.24), platforms: [{ ...site(3, 'Ghana primary', 30148.74), country: 'Ghana' }] }];
-const cash = { as_of: '2026-11-23T12:00:00+03:00', timezone: 'Africa/Nairobi', window, prior_window, selected: { ...money(70148.74, 4691), change_percent: 10.1 }, today: money(1601.24, 100), week: money(1601.24, 100), month: money(53484.36, 3586), products, markets, coverage: { unmapped_products: money(0, 0) } };
+const rate = (currency, basis, source_name, local_amount, converted_amount, local_per_unit, rate_date_from, rate_date_to, carried_forward_days = 0) => ({ currency, basis, source_name, local_amount, converted_amount, local_per_unit, rate_date_from, rate_date_to, carried_forward_days });
+const exchange_rates = [
+    rate('TZS', 'official', 'Bank of Tanzania', 15406000, 5747.02, 2680.6853, '2026-12-01', '2026-12-04'),
+    rate('GHS', 'official', 'Bank of Ghana', 42310, 3582.56, 11.81, '2026-12-01', '2026-12-03', 1),
+    rate('XOF', 'official', 'Central Bank of West African States', 1452000, 2396.63, 605.85, '2026-12-01', '2026-12-03', 1),
+    rate('KES', 'official', 'Central Bank of Kenya', 162440, 1247.62, 130.2, '2026-12-01', '2026-12-04'),
+    rate('USD', 'no_conversion', null, 1095, 1095, 1, '2026-12-01', '2026-12-04'),
+    rate('UGX', 'fallback', 'CurrencyAPI', 3056000, 712.35, 4290.0252, '2026-12-01', '2026-12-03', 1),
+];
+const cash = { exchange_rates, as_of: '2026-11-23T12:00:00+03:00', timezone: 'Africa/Nairobi', window, prior_window, selected: { ...money(70148.74, 4691), change_percent: 10.1 }, today: money(1601.24, 100), week: money(1601.24, 100), month: money(53484.36, 3586), products, markets, coverage: { unmapped_products: money(0, 0) } };
 
 async function setup(page, state = 'ready') {
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
@@ -27,6 +36,7 @@ async function setup(page, state = 'ready') {
             if (state === 'loading') await new Promise((r) => setTimeout(r, 2500));
             if (state === 'error') return route.fulfill({ status: 503, json: { message: 'Revenue temporarily unavailable.' } });
             body = structuredClone(cash);
+            if (state === 'rates') { body.window = { ...window, from: '2026-12-01T00:00:00+03:00', to: '2026-12-04T21:00:00+03:00', days: 4 }; body.selected = { ...money(14781.18, 905), change_percent: 4.2 }; }
             if (url.searchParams.has('platform_id')) { body.selected = money(25000); body.markets = [markets[0]]; }
             if (state === 'empty') { body.selected = money(0, 0); body.products = body.products.map((p) => ({ ...p, ...money(0, 0), share_percent: null, change_percent: null })); body.markets = []; }
             if (state === 'fx') { body.selected.normalized_total = null; body.selected.fx_coverage = { complete: false }; body.selected.native = { KES: 10000 }; body.products = body.products.map((p) => ({ ...p, normalized_total: null, share_percent: null })); }
@@ -247,5 +257,29 @@ test('first screen makes one revenue request and defers below-the-fold sections'
     await expect.poll(() => calls.some((c) => c.includes('/ceo/recent-payments'))).toBe(true);
     await page.getByRole('heading', { name: 'Agent Portfolio Performance', exact: true }).scrollIntoViewIfNeeded();
     await expect.poll(() => calls.some((c) => c.includes('/ceo/agent-performance'))).toBe(true);
+    expect(errors).toEqual([]);
+});
+
+for (const width of [1440, 390, 320]) test(`exchange rates explain the revenue total at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { errors } = await setup(page, 'rates');
+    const open = page.getByRole('button', { name: /Exchange rates/ });
+    await expect(open).toContainText('1 fallback');
+    await open.click();
+    const panel = page.getByRole('dialog', { name: 'Ugandan Shilling used a fallback rate.' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Bank of Tanzania' })).toContainText('1 USD = 2,680.69');
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Bank of Ghana' })).toContainText('1–3 Dec, carried forward up to 1 day');
+    await expect(panel.getByRole('region', { name: 'Fallback rate' })).toContainText('CurrencyAPI');
+    await expect(panel).toContainText('USD 14,781.18');
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.waitForTimeout(300);
+    if (process.env.FX_SHOTS) await page.screenshot({ path: `${process.env.FX_SHOTS}/panel-${width}.png` });
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: 'Export CSV' }).click();
+    expect((await download).suggestedFilename()).toBe('exchange-rates.csv');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden(); await expect(open).toBeFocused();
+    if (process.env.FX_SHOTS) await page.screenshot({ path: `${process.env.FX_SHOTS}/page-${width}.png` });
     expect(errors).toEqual([]);
 });

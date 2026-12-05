@@ -1,3 +1,4 @@
+- Official FX rates (5 Dec): [task](tasks/official-rates-and-cash-2026-12-05.md) — parts A+B shipped: reporting SQL no longer counts CFA/birr as USD; central bank rates first with source/date/fallback labels on CEO dashboard and MCP. Part C (cash) waits for a Finance owner.
 - Market sites refused by CRM rate limit (5 Dec): [task](tasks/site-api-rate-limit-2026-12-05.md) — PUSHED, cPanel pull pending. Market servers shared 120 calls/min per IP; now limited per market.
 
 - MCP revenue by stream (4 Dec): [task](tasks/mcp-revenue-streams-2026-12-04.md) — content sales, unlocks and subscriptions reported separately through exotic_revenue_summary; tested and reconciled with production read-only. Ian approved push and deploy on 4 Dec; the task has the release steps.

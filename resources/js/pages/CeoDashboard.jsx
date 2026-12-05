@@ -18,7 +18,7 @@ import ScorecardArchiveModal from '../components/dashboard/ScorecardArchiveModal
 import ForecastModal from '../components/dashboard/forecast/ForecastModal';
 import ForecastWidget from '../components/dashboard/forecast/ForecastWidget';
 import WeeklyPrioritiesPanel from '../components/dashboard/WeeklyPrioritiesPanel';
-import FxNormalizationNotice from '../components/FxNormalizationNotice';
+import ExchangeRates from '../components/dashboard/ExchangeRates';
 import AiInsightsPanel from '../components/ai/AiInsightsPanel';
 import useCeoReportingCurrency from '../hooks/useCeoReportingCurrency';
 import useDashboardWidgets from '../hooks/useDashboardWidgets';
@@ -255,7 +255,6 @@ export default function CeoDashboard({ user, onSwitchAdminView }) {
         || marketOptions.find((market) => Number(market.id || market.platform_id) === Number(platformFilter))
         || null;
     const window = summaryQuery.data?.window || productRevenueQuery.data?.collections?.trend?.window;
-    const normalizationMeta = summaryQuery.data?.metrics?.collected_revenue?.value?.normalization_meta;
     const aiInsightContext = useMemo(() => ({
         ...(window?.from ? { from: window.from } : {}),
         ...(window?.to ? { to: window.to } : {}),
@@ -426,9 +425,9 @@ export default function CeoDashboard({ user, onSwitchAdminView }) {
                 />
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+            <div className="fx-row flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
                 <span>Window: <span className="font-semibold text-slate-700">{compactWindowLabel(window)}</span></span>
-                <FxNormalizationNotice meta={normalizationMeta} />
+                <ExchangeRates data={productRevenueQuery.data} />
             </div>
 
             <CeoMetricStrip

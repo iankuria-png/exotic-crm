@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Official exchange rates and cash received — plan</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+--bg:#0a0a0b;--bg2:#101013;--card:#131317;--card2:#17171c;--line:#26262e;
+--line2:#33333d;--ink:#ededf2;--mut:#9a9aa8;--mut2:#6e6e7d;--acc:#7c5cff;
+--acc2:#a48bff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--info:#58a6ff;
+--r:10px;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+--wf-paper:#0d0d10;--wf-card:#17171c;--wf-ink:#ededf2;--wf-muted:#8b8b99;
+--wf-line:#2c2c36;--wf-accent:#7c5cff;--wf-accent-soft:#241d47;
+--wf-warn:#d29922;--wf-ok:#3fb950;--wf-radius:8px;
+}
+@media(prefers-color-scheme:light){:root{
+--bg:#fbfbfd;--bg2:#fff;--card:#fff;--card2:#f7f7fa;--line:#e3e3ea;
+--line2:#d0d0da;--ink:#16161c;--mut:#5c5c6b;--mut2:#8a8a99;--acc:#6247d6;
+--acc2:#7c5cff;--wf-paper:#fff;--wf-card:#f7f7fa;--wf-ink:#16161c;
+--wf-muted:#5c5c6b;--wf-line:#e3e3ea;--wf-accent:#6247d6;--wf-accent-soft:#efecff;
+}}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.shell{display:grid;grid-template-columns:minmax(0,1fr);max-width:1180px;margin:0 auto;padding:0 28px 120px}
+@media(min-width:1080px){.shell{grid-template-columns:232px minmax(0,1fr);gap:56px;padding-left:32px}}
+nav.toc{display:none}
+@media(min-width:1080px){nav.toc{display:block;position:sticky;top:0;align-self:start;
+max-height:100vh;overflow:auto;padding:96px 0 40px;font-size:13px}}
+nav.toc a{display:block;color:var(--mut);text-decoration:none;padding:5px 10px;
+border-left:2px solid transparent;border-radius:0 4px 4px 0}
+nav.toc a:hover{color:var(--ink);background:var(--card);border-left-color:var(--acc)}
+nav.toc a.l3{padding-left:22px;font-size:12.5px;color:var(--mut2)}
+header.hero{padding:72px 0 32px;border-bottom:1px solid var(--line);margin-bottom:40px}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+color:var(--acc2);margin-bottom:18px}
+h1{font-size:clamp(30px,4.2vw,44px);line-height:1.12;letter-spacing:-.025em;margin:0 0 18px;font-weight:660}
+.obj{font-size:18px;color:var(--mut);max-width:70ch;margin:0 0 26px;line-height:1.6}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 12px/1 var(--sans);color:var(--mut);background:var(--card);
+border:1px solid var(--line);border-radius:999px;padding:7px 13px}
+.chip b{color:var(--ink);font-weight:600}
+main h2{font-size:24px;letter-spacing:-.02em;margin:56px 0 14px;padding-top:10px;font-weight:640}
+main h3{font-size:17px;margin:34px 0 10px;font-weight:620;letter-spacing:-.01em}
+main h4{font-size:15px;margin:0 0 8px;font-weight:620}
+main p{margin:0 0 14px;max-width:76ch}
+main ul,main ol{margin:0 0 16px;padding-left:22px;max-width:76ch}
+main li{margin:5px 0}
+a{color:var(--acc2)}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+blockquote{margin:0 0 16px;padding:2px 0 2px 18px;border-left:3px solid var(--line2);color:var(--mut)}
+code{font-family:var(--mono);font-size:.875em;background:var(--card2);
+border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+pre.code{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);
+padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+pre.code code{background:none;border:0;padding:0;font-size:12.75px;line-height:1.6}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg2)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font:600 11px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+.blk{margin:30px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.bh{font:600 11.5px/1 var(--mono);letter-spacing:.11em;text-transform:uppercase;
+color:var(--mut);padding:14px 18px;border-bottom:1px solid var(--line);background:var(--card2)}
+.bh code{background:none;border:0;padding:0;text-transform:none;letter-spacing:0;
+font-size:12.5px;color:var(--ink)}
+.bb{padding:18px}
+.bb>.tw,.bb>*:last-child{margin-bottom:0}
+.cap{color:var(--mut2);font-size:13px;margin:10px 0 0!important}
+.tag{font:500 10.5px/1 var(--mono);color:var(--mut2);border:1px solid var(--line);
+border-radius:4px;padding:3px 6px;text-transform:uppercase;letter-spacing:.07em}
+.pill{display:inline-block;font:600 10.5px/1 var(--mono);border-radius:999px;
+padding:4px 9px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.p-ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.p-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.p-mut{color:var(--mut);background:var(--card2)}
+.callout{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;
+margin:22px 0;padding:15px 17px;border:1px solid var(--line);border-left-width:3px;
+border-radius:var(--r);background:var(--card)}
+.callout .ct{font:600 10.5px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.callout .cb>*:last-child{margin-bottom:0}
+.t-note{border-left-color:var(--info)} .t-note .ct{color:var(--info)}
+.t-decision{border-left-color:var(--acc)} .t-decision .ct{color:var(--acc2)}
+.t-risk{border-left-color:var(--bad)} .t-risk .ct{color:var(--bad)}
+.t-warn{border-left-color:var(--warn)} .t-warn .ct{color:var(--warn)}
+.t-ok{border-left-color:var(--ok)} .t-ok .ct{color:var(--ok)}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+li.step{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:16px 0;
+border-bottom:1px solid var(--line)}
+li.step:first-child{padding-top:0} li.step:last-child{border-bottom:0;padding-bottom:0}
+.sn{width:28px;height:28px;border-radius:8px;background:var(--wf-accent-soft);
+color:var(--acc2);font:600 12.5px/28px var(--mono);text-align:center}
+.sc h4{margin:3px 0 8px}
+.sm{display:grid;grid-template-columns:64px 1fr;gap:10px;font-size:13px;margin-top:5px}
+.sm .k{font:600 10.5px/1.7 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut2)}
+.sm .v{color:var(--mut)}
+.ty{font:500 12px/1 var(--mono);color:var(--acc2)}
+.rels{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.rel{font:500 11.5px/1 var(--mono);color:var(--mut);background:var(--card2);
+border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.ep-h{display:flex;align-items:center;gap:11px;margin-bottom:12px;flex-wrap:wrap}
+.verb{font:700 11px/1 var(--mono);letter-spacing:.08em;padding:6px 9px;border-radius:6px;color:#0a0a0b}
+.v-GET{background:var(--info)} .v-POST{background:var(--ok)}
+.v-PUT,.v-PATCH{background:var(--warn)} .v-DELETE{background:var(--bad)}
+.v-HEAD,.v-OPTIONS{background:var(--mut)}
+.path{font-size:13.5px;background:none;border:0;padding:0}
+.sub{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);margin:14px 0 7px}
+table.ac{font-family:var(--mono);font-size:12.5px}
+table.ac td{padding:2px 10px;border:0;vertical-align:top}
+.ln{color:var(--mut2);text-align:right;user-select:none;width:1%;padding-right:14px!important}
+.cd code{background:none;border:0;padding:0;white-space:pre}
+.cl.hl{background:var(--wf-accent-soft)}
+.cl.hl .ln{color:var(--acc2)}
+.nt{font-family:var(--sans);color:var(--mut);font-size:12.5px;width:34%}
+.an b{color:var(--ink)}
+.diff{display:grid;grid-template-columns:1fr;gap:1px;background:var(--line);
+border-radius:var(--r);overflow:hidden;font-family:var(--mono);font-size:12.5px}
+@media(min-width:760px){.diff{grid-template-columns:1fr 1fr}}
+.dcol{background:var(--bg2);padding-bottom:10px}
+.dh{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);padding:11px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.dl{padding:1px 14px;white-space:pre-wrap;word-break:break-word}
+.d-del{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.d-add{background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.dg{padding:6px 2px;overflow-x:auto}
+.dg svg{max-width:100%;height:auto}
+.wfw{display:flex;justify-content:center}
+.wf{background:var(--wf-paper);border:1px solid var(--wf-line);border-radius:12px;
+overflow:hidden;width:100%}
+.wf.s-desktop{max-width:100%} .wf.s-tablet{max-width:720px}
+.wf.s-mobile{max-width:378px} .wf.s-panel{max-width:440px}
+.wfbar{display:flex;gap:6px;padding:10px 13px;border-bottom:1px solid var(--wf-line);
+background:var(--wf-card)}
+.wfbar i{width:9px;height:9px;border-radius:50%;background:var(--wf-line)}
+.wfb{padding:16px;color:var(--wf-ink);font-size:13.5px}
+.cmp{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:760px){.cmp{grid-template-columns:1fr 1fr}}
+.ccol{border:1px solid var(--line);border-radius:var(--r);padding:15px;background:var(--bg2)}
+.ch{font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+color:var(--mut2);margin-bottom:11px}
+.ccol>*:last-child{margin-bottom:0}
+ol.qs{list-style:none;margin:0;padding:0}
+li.q{padding:16px 0;border-bottom:1px solid var(--line)}
+li.q:first-child{padding-top:0} li.q:last-child{border-bottom:0;padding-bottom:0}
+.qh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.qn{font:700 11px/1 var(--mono);color:var(--acc2)}
+.qt{font-weight:600;flex:1;min-width:200px}
+ul.opts{list-style:none;margin:11px 0 0;padding:0}
+ul.opts li{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:start;
+padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin:0 0 7px;background:var(--bg2)}
+.box{width:14px;height:14px;border:1.5px solid var(--line2);border-radius:3px;margin-top:4px}
+.box.m{border-radius:3px} .ol{font-size:14px}
+.od{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.freeform{border:1px dashed var(--line2);border-radius:8px;padding:15px;
+color:var(--mut2);font-size:13px;margin-top:11px}
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);
+color:var(--mut2);font-size:12.5px}
+@media print{
+ nav.toc{display:none}.shell{grid-template-columns:1fr;max-width:none;padding:0}
+ .blk,.callout,.tw{break-inside:avoid}body{background:#fff;color:#000}
+}
+</style>
+</head><body>
+<div class="shell">
+<nav class="toc"><a class="l2" href="#what-this-delivers">What this delivers</a><a class="l2" href="#what-was-checked">What was checked</a><a class="l2" href="#build-base">Build base</a><a class="l2" href="#part-a-fix-the-reporting-sql">Part A: fix the reporting SQL</a><a class="l2" href="#part-b-official-rates-with-labels">Part B: official rates with labels</a><a class="l2" href="#part-c-cash-received">Part C: cash received</a><a class="l2" href="#verification">Verification</a><a class="l2" href="#open-questions">Open questions</a></nav>
+<div>
+<header class="hero">
+<div class="eyebrow">Implementation plan</div>
+<h1>Official exchange rates and cash received</h1>
+<p class="obj">Julian can see which exchange rate produced every USD figure, and can see estimated and confirmed cash separately from it.</p>
+<div class="meta"><span class="chip">Status <b>awaiting review</b></span><span class="chip">Owner <b>Ian Kuria</b></span><span class="chip">Date <b>2026-12-05</b></span><span class="chip">Scope <b>MCP reporting SQL fix, central bank rates with labels, cash estimates and confirmed payouts</b></span><span class="chip">Non-goals <b>no change to what customers pay or to checkout currency; no restating of months before December 2026; no Malawi, Burundi, Libya or Sudan cash rates until Finance validates them</b></span></div>
+</header>
+<main><h2 id="what-this-delivers">What this delivers</h2>
+<p>Julian sent two requests on 4 December. They need two separate numbers:</p>
+<ul><li><strong>Official USD value:</strong> what a payment was worth at the central bank&#x27;s rate that day.</li><li><strong>Cash value:</strong> how many dollars reach the company after the money is moved out of the country.</li></ul>
+<p>The work ships in three parts. Each can go live without the next.</p>
+<section class="blk"><header class="bh">The three parts</header><div class="bb"><div class="tw"><table><thead><tr><th>Part</th><th>What changes</th><th>Why this order</th></tr></thead><tbody><tr><td>A. Fix the MCP reporting SQL</td><td>USD totals stop counting unconverted CFA and birr as dollars</td><td>It is wrong in production now: Senegal shows $3,773,875 for 4 Nov to 3 Dec, against about $6,234 on the CEO dashboard</td></tr><tr><td>B. Official rates with labels</td><td>Central bank rates come first; every figure names its source and date</td><td>Answers the second email. It moves 30-day revenue by only about $106 on $65,313, so the gain is traceability</td></tr><tr><td>C. Cash received</td><td>Estimates for hard-to-settle markets, replaced by real payouts</td><td>Answers the first email. The current gap is about $330 a month, mostly Nigeria and Ethiopia</td></tr></tbody></table></div></div></section>
+<section class="blk"><header class="bh">CEO dashboard after parts B and C</header><div class="bb"><div class="wfw"><div class="wf s-desktop"><div class="wfbar"><i></i><i></i><i></i></div><div class="wfb"><div style='display:flex;flex-direction:column;gap:12px;color:var(--wf-ink);font-size:13px'><div style='display:flex;justify-content:space-between;color:var(--wf-muted);font-size:12px'><span>Window: 1 to 4 Dec 2026</span><span style='color:var(--wf-accent)'>Rates: 8 official, 1 substitute</span></div><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:12px'><div style='font-weight:600;margin-bottom:8px'>Exchange rates used</div><div style='display:grid;grid-template-columns:1fr 2fr 1fr 2fr;gap:6px'><span style='color:var(--wf-muted)'>Currency</span><span style='color:var(--wf-muted)'>Source</span><span style='color:var(--wf-muted)'>Per US$1</span><span style='color:var(--wf-muted)'>Rate date</span><span>TZS</span><span>Bank of Tanzania</span><span>2,680.61</span><span>3 to 4 Dec</span><span>GHS</span><span>Bank of Ghana</span><span>11.81</span><span style='color:var(--wf-warn)'>3 Dec, carried forward</span><span>UGX</span><span style='color:var(--wf-warn)'>CurrencyAPI, substitute</span><span>4,290.00</span><span>3 Dec</span></div></div><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:12px'><div style='font-weight:600;margin-bottom:8px'>Cash received</div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px'><span style='color:var(--wf-muted)'>Market</span><span style='color:var(--wf-muted)'>Official value</span><span style='color:var(--wf-muted)'>Estimated cash</span><span style='color:var(--wf-muted)'>Confirmed cash</span><span>Ethiopia</span><span>$451.88</span><span>$109.27</span><span style='color:var(--wf-ok)'>$237.33</span><span>Nigeria</span><span>$2,517.00</span><span>$2,374.95</span><span>None yet</span></div></div></div></div></div></div><p class="cap">The rate list opens from the existing line under the dashboard header. Cash sits in its own panel and is never added to revenue. Figures are illustrative.</p></div></section>
+<h2 id="what-was-checked">What was checked</h2>
+<ul><li><strong>Official source:</strong> <a href="https://frankfurter.dev" rel="noreferrer">Frankfurter</a> republishes central bank rates free, without a key, and names the bank. Its named-bank figures matched the published ones for Ghana, Nigeria (3 Dec) and Kenya (Julian&#x27;s KES 30,900 gives the same $237.33).</li><li><strong>Direct connections rejected:</strong> Kenya&#x27;s site blocks automated requests, and the Uganda, Zambia and Rwanda pages returned no readable rate.</li><li><strong>Coverage:</strong> official sources exist for 14 currencies with revenue, about 88% of the last 30 days. USD is another 7.5%. Uganda (4.2%) has no official source there and uses CurrencyAPI, labelled as a substitute.</li><li><strong>Tanzania:</strong> Julian&#x27;s 11 unlocks were TZS 20,000 on 3 December and TZS 135,000 on 4 December.</li></ul>
+<aside class="callout t-warn"><div class="ct">Always name the bank</div><div class="cb"><p>Without a <code>providers</code> filter Frankfurter blends many banks: Tanzania returns 2,679.18 instead of 2,680.544. Several banks in one request are blended too. Request <strong>one currency and one bank per call</strong>.</p></div></aside>
+<aside class="callout t-decision"><div class="ct">Which rate applies to a payment</div><div class="cb"><p>The latest rate dated on or before the payment&#x27;s UTC date, the basis reports already use. If the bank has not published for that day, the previous rate is used and labelled <strong>carried forward</strong>. The official figure replaces it when published. Once stored, an official rate is never overwritten.</p></div></aside>
+<aside class="callout t-decision"><div class="ct">Cash rates live in their own table</div><div class="cb"><p>Julian&#x27;s starter rates must not go into <code>reporting_fx_rates</code>. A manual row there overrides the official rate for that date on every report.</p></div></aside>
+<h2 id="build-base">Build base</h2>
+<p>The main checkout is 44 commits behind <code>origin/main</code> and has over 700 changed files from other work. Build from a clean snapshot of <code>origin/main</code> at <code>3e91bebe</code>, which is what production runs. Approving this plan approves that snapshot. <code>RevenueStreamReport.php</code> exists only there. Each part is committed on its own with its changelog entry and matching <code>public/build</code>, then deployed separately with Ian&#x27;s approval.</p>
+<h2 id="part-a-fix-the-reporting-sql">Part A: fix the reporting SQL</h2>
+<section class="blk"><header class="bh">Implementation steps</header><div class="bb"><ol class="steps"><li class="step"><div class="sn">1</div><div class="sc"><h4>A1. Write failing tests for the three faults</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>AiFoundationTest::payment()</code> helper and its CFA test</span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>tests/Feature/ReportingViewsUsdTest.php</code> with: <code>test_cfa_in_senegal_converts</code> (CFA 1,000 at XOF 0.00165 gives 1.65 in <code>vw_mcp_revenue_rollup</code>); <code>test_birr_alias_converts</code> (BIR 1,000 at ETB 0.0062 gives 6.20); <code>test_gambia_cfa_converts</code> (uses XOF in <code>vw_payments_usd</code>); <code>test_old_rate_still_converts_when_history_has_gaps</code>; <code>test_missing_rate_is_null_not_one_to_one</code> (amount_usd is null and <code>payments_without_rate</code> is 1); <code>test_official_rate_wins_over_currencyapi</code></span></div><div class="sm"><span class="k">Files</span><span class="v">tests/Feature/ReportingViewsUsdTest.php</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>/usr/local/opt/php@8.2/bin/php artisan test --filter=ReportingViewsUsdTest</code> fails on every test</span></div></div></li><li class="step"><div class="sn">2</div><div class="sc"><h4>A2. Rebuild four views in one migration</h4><div class="sm"><span class="k">Reuses</span><span class="v">view definitions and <code>canonicalCurrencyExpression()</code> from <code>2026_10_03_150010</code> and <code>2026_10_03_150020</code></span></div><div class="sm"><span class="k">Adds</span><span class="v">new migration that recreates <code>vw_mcp_revenue_rollup</code>, <code>vw_payments_usd</code>, <code>vw_market_revenue</code> and <code>vw_agent_perf</code>. Add Gambia (<code>Gambia</code>, <code>The Gambia</code>, <code>GM</code>, <code>GMB</code>) to the XOF list. USD converts at 1. A missing rate gives NULL instead of 1. Pick the rate in this order: manual for that exact date; <code>official</code> no more than 5 days old; otherwise the newest CurrencyAPI rate on or before the date, with no age limit, because older history has gaps. Add <code>payments_without_rate</code> to the three aggregate views. <code>down()</code> runs the two older migrations&#x27; <code>up()</code></span></div><div class="sm"><span class="k">Files</span><span class="v">database/migrations/2026_12_05_100000_fix_usd_conversion_in_reporting_views.php</span></div><div class="sm"><span class="k">Verify</span><span class="v">A1 tests and <code>AiFoundationTest</code> and <code>SendLoveContractTest</code> pass. <code>VisitorRevenueSeparationTest</code> has a MySQL-only check that may rely on the 1-to-1 fallback; give it a rate row if so. Run the migration on local MySQL as well as SQLite</span></div></div></li><li class="step"><div class="sn">3</div><div class="sc"><h4>A3. Document the new column and deploy</h4><div class="sm"><span class="k">Reuses</span><span class="v">the <code>crm-deploy</code> process in exotic-ops</span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>payments_without_rate</code> in the AI schema prompt and in the MCP reporting notes</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Http/Controllers/CRM/AiInsightsController.php, resources/mcp/reporting-views.md</span></div><div class="sm"><span class="k">Verify</span><span class="v">rerun the 4 Nov to 3 Dec query on production: Senegal is near $6,300, not $3.77 million</span></div></div></li></ol></div></section>
+<h2 id="part-b-official-rates-with-labels">Part B: official rates with labels</h2>
+<section class="blk"><header class="bh">Implementation steps</header><div class="bb"><ol class="steps"><li class="step"><div class="sn">1</div><div class="sc"><h4>B1. Fetch and store central bank rates</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>reporting_fx_rates</code> (no schema change) and the pattern of <code>ReportingFxRefreshService</code></span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>OfficialFxRateService::refresh(?string $from = null, bool $dryRun = false): array</code> and command <code>crm:refresh-official-rates {--from=} {--dry-run}</code>. Request: <code>GET /v2/rates?base=USD&amp;quotes=TZS&amp;from=…&amp;to=…&amp;providers=BOTA</code>, 10s timeout. Store <code>provider=&#x27;official&#x27;</code>, <code>rate=round(1/value,10)</code>, the returned <code>date</code> as <code>rate_date</code>, and metadata <code>authority</code>, <code>authority_name</code>, <code>units_per_usd</code>, <code>via=&#x27;frankfurter&#x27;</code>. Insert only. Default window is the last 5 days, never before <code>official_from</code> = 2026-12-01. One bank failing must not stop the others. Log an error if an in-use currency has had no official rate for 5 days</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Services/OfficialFxRateService.php, app/Console/Commands/RefreshOfficialFxRates.php, config/services.php, app/Console/Kernel.php</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>OfficialFxRateTest</code> with <code>Http::fake</code>: stores 0.0003730586 for 2680.544; keeps a stored rate on a second run; continues after one HTTP 500; stores nothing dated before 1 December. Schedule every 6 hours with <code>withoutOverlapping</code>, <code>onOneServer</code>, <code>runInBackground</code></span></div></div></li><li class="step"><div class="sn">2</div><div class="sc"><h4>B2. Use official rates first</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>ReportingCurrencyService::resolveRate()</code> and its request memo</span></div><div class="sm"><span class="k">Adds</span><span class="v">order: manual for the exact date, official within <code>stale_days</code>, then the current CurrencyAPI path. Each conversion row gains <code>basis</code> (<code>official</code>, <code>substitute</code>, <code>manual</code>, <code>identity</code>), <code>source_name</code> and <code>carried_forward</code></span></div><div class="sm"><span class="k">Files</span><span class="v">app/Services/ReportingCurrencyService.php</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>ReportingCurrencyServiceTest</code>: official beats CurrencyAPI on the same day; an official rate 6 days old loses to CurrencyAPI; a November payment still uses CurrencyAPI; all existing FX tests pass</span></div></div></li><li class="step"><div class="sn">3</div><div class="sc"><h4>B3. Summarise the rates behind each total</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>normalization_meta</code>, which the MCP keeps after removing per-payment rows</span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>FxRateUsage::summarise(iterable $rows): array</code>, one entry per currency and basis: <code>currency</code>, <code>basis</code>, <code>source_name</code>, <code>local_per_usd</code> (local total divided by USD total), <code>rate_date_from</code>, <code>rate_date_to</code>, <code>carried_forward</code>. Expose as <code>normalization_meta.rates_used</code>, and once per response as <code>fx_rates_used</code> from <code>RevenueReportingService</code> and <code>RevenueStreamReport</code></span></div><div class="sm"><span class="k">Files</span><span class="v">app/Services/FxRateUsage.php, app/Services/ReportingCurrencyService.php, app/Services/Mcp/RevenueReportingService.php, app/Services/Mcp/RevenueStreamReport.php, resources/mcp/metrics.md</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>McpRevenueStreamTest</code>: the Tanzania fixture names Bank of Tanzania and both dates; a Uganda fixture says <code>substitute</code></span></div></div></li><li class="step"><div class="sn">4</div><div class="sc"><h4>B4. Show the rates on the CEO dashboard</h4><div class="sm"><span class="k">Reuses</span><span class="v">the window row in <code>CeoDashboard.jsx</code> and its <code>normalizationMeta</code></span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>FxRatesUsed</code> component: a summary button that opens the table in the wireframe. It also covers missing rates. Other pages keep <code>FxNormalizationNotice</code></span></div><div class="sm"><span class="k">Files</span><span class="v">resources/js/components/dashboard/FxRatesUsed.jsx, resources/js/pages/CeoDashboard.jsx, public/build</span></div><div class="sm"><span class="k">Verify</span><span class="v">new case in <code>tests/browser/ceo-revenue.spec.js</code> at desktop and 375px; <code>npm run build</code> from the clean snapshot</span></div></div></li><li class="step"><div class="sn">5</div><div class="sc"><h4>B5. Backfill December and replay Tanzania</h4><div class="sm"><span class="k">Reuses</span><span class="v">the B1 command</span></div><div class="sm"><span class="k">Adds</span><span class="v">run <code>crm:refresh-official-rates --from=2026-12-01 --dry-run</code>, then without <code>--dry-run</code>, then clear the CEO dashboard cache</span></div><div class="sm"><span class="k">Files</span><span class="v">no code</span></div><div class="sm"><span class="k">Verify</span><span class="v">the replay in Verification below</span></div></div></li></ol></div></section>
+<h2 id="part-c-cash-received">Part C: cash received</h2>
+<p>A payment&#x27;s cash value is an estimate until a confirmed payout covers it. After that, it is its share of the dollars received and no longer changes.</p>
+<p>Payouts are round amounts that rarely match whole payments, so a payout covers the <strong>oldest uncovered payments first</strong> and can cover part of the last one. The uncovered part stays an estimate.</p>
+<section class="blk"><header class="bh">Data model · cash_rates</header><div class="bb"><div class="tw"><table><thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead><tbody><tr><td><code>currency</code></td><td><span class="ty">string(8)</span></td><td></td></tr><tr><td><code>local_per_usd</code></td><td><span class="ty">decimal(18,6)</span></td><td></td></tr><tr><td><code>effective_date</code></td><td><span class="ty">date</span></td><td></td></tr><tr><td><code>source_name, source_url</code></td><td><span class="ty">string</span></td><td></td></tr><tr><td><code>settlement_route</code></td><td><span class="ty">string</span></td><td></td></tr><tr><td><code>confidence</code></td><td><span class="ty">string</span></td><td>actual, quote, estimate or low</td></tr><tr><td><code>needs_refresh</code></td><td><span class="ty">boolean</span></td><td>true for South Sudan</td></tr><tr><td><code>created_by</code></td><td><span class="ty">user id, nullable</span></td><td></td></tr></tbody></table></div><div class="rels"><span class="rel">add-only: a new rate is a new row, and the latest row per currency applies</span></div></div></section>
+<section class="blk"><header class="bh">Data model · cash_settlements</header><div class="bb"><div class="tw"><table><thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead><tbody><tr><td><code>platform_id, currency, local_amount</code></td><td><span class="ty">market, string(8), decimal(15,2)</span></td><td></td></tr><tr><td><code>covers_from</code></td><td><span class="ty">date</span></td><td>oldest payment date this payout can cover</td></tr><tr><td><code>settled_on, route, reference</code></td><td><span class="ty">date, string, string</span></td><td>reference is unique per market</td></tr><tr><td><code>received_amount, received_currency</code></td><td><span class="ty">decimal(15,2), string(8)</span></td><td>net, after fees</td></tr><tr><td><code>received_usd, usd_rate_source</code></td><td><span class="ty">decimal(15,2), string</span></td><td>frozen when confirmed</td></tr><tr><td><code>confirmed_by, confirmed_at</code></td><td><span class="ty">user id, timestamp</span></td><td></td></tr><tr><td><code>voided_by, voided_at, void_reason</code></td><td><span class="ty">nullable</span></td><td></td></tr></tbody></table></div><div class="rels"><span class="rel">cash_settlement_payments: settlement_id, payment_id, local_covered, usd_share. The total covered for a payment never exceeds its amount. Voiding deletes these rows and keeps a copy on the settlement</span></div></div></section>
+<section class="blk"><header class="bh">Implementation steps</header><div class="bb"><ol class="steps"><li class="step"><div class="sn">1</div><div class="sc"><h4>C1. Create the tables and load the seven starter rates</h4><div class="sm"><span class="k">Reuses</span><span class="v">the rates, links and dates in Julian&#x27;s email</span></div><div class="sm"><span class="k">Adds</span><span class="v">ETB 210.68 (actual), DZD 253.33 (quote), SSP 7762.5 (estimate, needs refresh), AOA 1200 (low), ZWG 33 (quote), MZN 76.15 (estimate), NGN 1467 (quote)</span></div><div class="sm"><span class="k">Files</span><span class="v">database/migrations/2026_12_05_110000_create_cash_tables.php, app/Models/CashRate.php, app/Models/CashSettlement.php</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>CashValueTest::test_etb_50000_estimates_237_33</code></span></div></div></li><li class="step"><div class="sn">2</div><div class="sc"><h4>C2. Calculate estimated and confirmed cash</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>RevenueReportingQuery</code> with <code>funding = new_cash</code>, so cash and revenue cover the same payments</span></div><div class="sm"><span class="k">Adds</span><span class="v"><code>CashValueService::report(RevenueReportingWindow $window, Collection $platformIds): array</code>, returning per market <code>official_usd</code>, <code>estimated_usd</code>, <code>confirmed_usd</code> and the cash rate used. Payments from 1 November 2026 only, so the ETB 50,000 payout has payments to cover. USD payments need no estimate</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Services/Cash/CashValueService.php</span></div><div class="sm"><span class="k">Verify</span><span class="v">tests: a new starter rate changes estimates but not confirmed cash; shares add up to <code>received_usd</code> to the cent</span></div></div></li><li class="step"><div class="sn">3</div><div class="sc"><h4>C3. Let Finance confirm a payout</h4><div class="sm"><span class="k">Reuses</span><span class="v"><code>role:admin,sub_admin</code> route middleware and existing form components</span></div><div class="sm"><span class="k">Adds</span><span class="v">a Cash payouts page: choose the market and start date, enter the local amount paid out and what arrived, then preview the payments it covers before saving. Saving locks those payments while it allocates. KES is converted with the stored official rate for <code>settled_on</code>. Corrections void the payout and enter it again</span></div><div class="sm"><span class="k">Files</span><span class="v">app/Http/Controllers/CRM/CashSettlementController.php, routes/api.php, resources/js/pages/CashPayouts.jsx</span></div><div class="sm"><span class="k">Verify</span><span class="v"><code>CashSettlementTest</code>: oldest payments are covered first and the last one partly; 422 if uncovered payments total less than the payout; two simultaneous payouts cannot cover the same money; voiding releases the payments; sales users get 403</span></div></div></li><li class="step"><div class="sn">4</div><div class="sc"><h4>C4. Show cash to Julian</h4><div class="sm"><span class="k">Reuses</span><span class="v">the CEO route group and the MCP tool registry</span></div><div class="sm"><span class="k">Adds</span><span class="v">the Cash received panel and MCP tool <code>exotic_cash_position</code> (minimum role <code>sub_admin</code>). Both label estimated and confirmed cash separately</span></div><div class="sm"><span class="k">Files</span><span class="v">resources/js/components/dashboard/CashReceivedPanel.jsx, app/Http/Controllers/CRM/CeoDashboardController.php, app/Services/Mcp/ToolRegistry.php, app/Services/Mcp/McpServer.php, config/mcp.php</span></div><div class="sm"><span class="k">Verify</span><span class="v">the panel and the MCP return the same totals for one window; connectors must refresh their tool list</span></div></div></li></ol></div></section>
+<section class="blk"><header class="bh">Endpoint</header><div class="bb"><div class="ep"><div class="ep-h"><span class="verb v-POST">POST</span><code class="path">/api/crm/cash-settlements</code></div><div class="sm"><span class="k">Auth</span><span class="v">CRM session with role admin or sub_admin; the market must be one the user can access</span></div><div class="sub">Request</div><pre class="code"><code>{
+  &quot;platform_id&quot;: 8,
+  &quot;covers_from&quot;: &quot;2026-11-01&quot;,
+  &quot;local_amount&quot;: 50000,
+  &quot;currency&quot;: &quot;ETB&quot;,
+  &quot;settled_on&quot;: &quot;2026-12-04&quot;,
+  &quot;route&quot;: &quot;string&quot;,
+  &quot;received_amount&quot;: 30900,
+  &quot;received_currency&quot;: &quot;KES&quot;,
+  &quot;reference&quot;: &quot;string&quot;
+}</code></pre><div class="sub">Response</div><pre class="code"><code>{
+  &quot;id&quot;: 1,
+  &quot;received_usd&quot;: 237.33,
+  &quot;usd_rate_source&quot;: &quot;Central Bank of Kenya, 4 Dec 2026, 130.20&quot;
+}</code></pre><div class="sm"><span class="k">Errors</span><span class="v">403 wrong role or market; 409 reference reused; 422 not enough uncovered payments, or no official rate for that date</span></div></div></div></section>
+<section class="blk"><header class="bh">Risks</header><div class="bb"><div class="tw"><table><thead><tr><th>Risk</th><th>Impact</th><th>Likelihood</th><th>Mitigation</th></tr></thead><tbody><tr><td>Frankfurter is unavailable or stops carrying a bank</td><td><span class="pill p-warn">medium</span></td><td>possible</td><td>the last official rate carries for 5 days, then CurrencyAPI takes over with a substitute label. Both states are visible</td></tr><tr><td>A day&#x27;s USD total moves slightly after the bank publishes</td><td><span class="pill p-mut">low</span></td><td>likely</td><td>the total is labelled carried forward until then</td></tr><tr><td>Finance does not record payouts, so cash stays estimated</td><td><span class="pill p-bad">high</span></td><td>possible</td><td>agree an owner before building part C (question 2)</td></tr><tr><td>Julian&#x27;s Tanzania rate (2,681.33) is not in the source data, which has 2,680.544 for 4 December</td><td><span class="pill p-mut">low</span></td><td>likely</td><td>it changes his TZS 155,000 example by one cent; ask Julian which Bank of Tanzania page it came from</td></tr></tbody></table></div></div></section>
+<h2 id="verification">Verification</h2>
+<ol><li><strong>Reporting SQL:</strong> on production, total <code>vw_mcp_revenue_rollup</code> by market for 4 Nov to 3 Dec. No market is more than 2% from a CEO dashboard figure for the same dates and payments.</li><li><strong>Tanzania replay:</strong> in the MCP, request Tanzania contact unlocks from 2026-12-03 00:00 to 2026-12-04 21:12 EAT. Expect 11 unlocks, TZS 155,000 and <strong>$57.82</strong>, allowing $0.02 for rounding. The response names Bank of Tanzania with 3 and 4 December.</li><li><strong>Substitute label:</strong> Uganda shows CurrencyAPI as a substitute on both the dashboard and the MCP.</li><li><strong>Cash:</strong> on a test copy, enter the ETB 50,000 payout as KES 30,900 on 4 December, covering payments from 1 November. Confirmed cash is <strong>$237.33</strong>. Change the Ethiopia starter rate and confirm it stays $237.33.</li></ol>
+<section class="blk" id="open-questions"><header class="bh">Open questions</header><div class="bb"><ol class="qs"><li class="q"><div class="qh"><span class="qn">Q1</span><span class="qt">What should be built first?</span><span class="tag">single</span></div><p class="cap">Part C needs someone in Finance to record payouts, or it never gets past estimates.</p><ul class="opts"><li><span class="box "></span><span class="ol"><b>A and B now, C once Finance agrees</b> <span class="pill p-ok">recommended</span><span class="od">Fixes the wrong SQL totals and answers Julian&#x27;s second email straight away.</span></span></li><li><span class="box "></span><span class="ol"><b>All three together</b><span class="od">Answers both emails at once, but the cash panel may show only estimates.</span></span></li><li><span class="box "></span><span class="ol"><b>A only</b><span class="od">Fixes the wrong SQL totals and leaves both of Julian&#x27;s requests open.</span></span></li></ul></li><li class="q"><div class="qh"><span class="qn">Q2</span><span class="qt">Who will confirm payouts in the CRM?</span><span class="tag">single</span></div><p class="cap">The CRM has no Finance role, so this decides who can open the payouts page.</p><ul class="opts"><li><span class="box "></span><span class="ol"><b>Admins and sub-admins</b> <span class="pill p-ok">recommended</span><span class="od">Uses roles that already exist.</span></span></li><li><span class="box "></span><span class="ol"><b>A short list of named people</b><span class="od">Tighter control, but needs a new permission.</span></span></li></ul></li><li class="q"><div class="qh"><span class="qn">Q3</span><span class="qt">Should official rates apply before December?</span><span class="tag">single</span></div><p class="cap">Going back changes USD totals already sent in weekly scorecards.</p><ul class="opts"><li><span class="box "></span><span class="ol"><b>From 1 December 2026</b> <span class="pill p-ok">recommended</span><span class="od">Covers Julian&#x27;s test case and leaves earlier reports as sent.</span></span></li><li><span class="box "></span><span class="ol"><b>From 1 January 2026</b><span class="od">One basis for the whole year, but past totals shift slightly.</span></span></li></ul></li></ol></div></section></main>
+<footer>Rendered from <code>plan.mdx</code> · review surface only — no code was written to produce this.</footer>
+</div></div></body></html>

@@ -4,6 +4,7 @@ namespace App\Services\Mcp;
 
 use App\Models\Platform;
 use App\Models\User;
+use App\Services\FxRateUsage;
 use App\Services\MarketAuthorizationService;
 use App\Services\ReportingCurrencyService;
 use Carbon\CarbonImmutable;
@@ -54,7 +55,7 @@ final class RevenueReportingService
             'Subscription and renewal classification uses payment.subscription_lifecycle; absent lifecycle remains subscription, not an inferred renewal.',
             'Occurrence uses completed_at, then confirmed_at, then created_at; fallback counts are reported.',
             'Ambiguous repeated receipts are excluded across retained history before window filtering; valid split-bundle allocations remain additive.',
-            'USD uses cached historical FX policy only; no live rate requests. Missing rates return null USD and retain native amounts.',
+            'USD uses stored rates only; exchange_rates names each source and date. basis=official is the central bank, fallback is a market rate used because no official rate was available, market is the rate in use before December 2026. Missing rates return null USD and retain native amounts.',
             'Exact collections always report USD plus original currencies; reporting_currency applies only to the unchanged default dashboard contract.',
             'Missing receiving-account provenance uses a platform/provider fallback; cross-platform receipt relationships may remain undiscovered.',
         ];
@@ -75,7 +76,7 @@ final class RevenueReportingService
 
         return [
             'window' => $window->serialize() + ['reporting_currency' => 'USD'], ...$this->totals($included),
-            'categories' => $categories, 'countries' => $countries, 'platforms' => $siteRows->all(), 'coverage' => $coverage,
+            'exchange_rates' => $this->exchangeRates($included), 'categories' => $categories, 'countries' => $countries, 'platforms' => $siteRows->all(), 'coverage' => $coverage,
             '_report_meta' => ['result_state' => $partial ? 'partial' : ($included->isEmpty() ? 'no_data' : 'complete'),
                 'coverage' => [$coverage], 'caveats' => $caveats, 'row_count' => $included->count(), 'filters' => $window->serialize() + ['country' => $arguments['country'] ?? null, 'platform_id' => $arguments['platform_id'] ?? null, 'reporting_currency' => 'USD', 'requested_reporting_currency' => $arguments['reporting_currency'] ?? null]],
             // Private transient rows are removed by summary/trend/market presenters.
@@ -119,9 +120,16 @@ final class RevenueReportingService
             $row->normalized_minor = $normalized['normalized_total'] === null ? null : (int) round($normalized['normalized_total'] * 100);
             $row->native_minor = (int) round((float) $row->amount * 100);
             $row->fx_stale = (bool) data_get($normalized, 'normalization_meta.stale');
+            $row->fx_rate = data_get($normalized, 'normalization_meta.rows.0');
 
             return $row;
         });
+    }
+
+    /** Rates behind the new-cash USD totals, so a reader can trace any figure to its source. */
+    public function exchangeRates(Collection $rows): array
+    {
+        return FxRateUsage::summarise($rows->where('funding', 'new_cash')->pluck('fx_rate'));
     }
 
     public function summary(array $arguments, User $user): array
@@ -188,7 +196,7 @@ final class RevenueReportingService
             };
         }
 
-        return ['window' => $report['window'], 'bucket' => $bucket, 'points' => $points,
+        return ['window' => $report['window'], 'bucket' => $bucket, 'exchange_rates' => $report['exchange_rates'], 'points' => $points,
             'coverage' => $report['coverage'], '_report_meta' => $report['_report_meta']];
     }
 
@@ -200,7 +208,7 @@ final class RevenueReportingService
     private function presentMarkets(array $report): array
     {
 
-        return ['window' => $report['window'], 'total' => $report['new_cash']['normalized_total'],
+        return ['window' => $report['window'], 'exchange_rates' => $report['exchange_rates'], 'total' => $report['new_cash']['normalized_total'],
             'channels' => [], 'markets' => array_map(fn ($row) => $row + [
                 'value' => $row['new_cash']['normalized_total'], 'normalized_total' => $row['new_cash']['normalized_total'], 'normalized_currency' => 'USD',
                 'source_breakdown' => $row['new_cash']['source_breakdown'], 'payments_count' => $row['new_cash']['payments_count'],

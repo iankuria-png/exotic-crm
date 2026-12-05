@@ -23,6 +23,15 @@ Terms use an explicit deal duration, recognized catalogue duration, or actual
 activation-to-expiry interval. A missing expiry is open-ended. Every configured
 market is a legitimate property; secondary SEO properties are not deduplicated.
 
+## Exchange rates behind USD figures
+
+`exchange_rates` lists each currency's source, average rate and rate dates. `basis`:
+`official` is the central bank; `fallback` is a market rate used because no official
+rate was available; `market` is the rate used before December 2026; `manual` was entered
+in CRM settings; `missing` means those payments are not in the USD total. A
+`carried_forward_days` above 0 means the last published rate was used for later payments.
+These are reference values, not the cash that reached the company.
+
 ## Revenue streams
 
 `exotic_revenue_summary` with `stream` reports one product, or `all` side by side:
