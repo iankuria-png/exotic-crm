@@ -26,4 +26,7 @@ narrow the interval or use a coarser bucket if a limit is reached; no rows are s
 
 Catalogue coverage.from is client-record history, not payment coverage. payment_retention
 gives authorised payment-candidate dates with no assurance of continuous or complete history.
+`vw_mcp_revenue_rollup.revenue_usd` leaves out payments whose rate is missing;
+`payments_without_rate` counts them, so check it before quoting a total.
+
 Missing cached FX leaves USD unavailable and original currency totals visible.

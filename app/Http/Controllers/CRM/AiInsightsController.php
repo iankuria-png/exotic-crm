@@ -963,8 +963,10 @@ You translate a business question into a SINGLE read-only MySQL SELECT statement
 You may ONLY read these reporting views (all monetary amounts are {$currency}-normalized, all rows are PII-free):
 
 - vw_payments_usd(payment_id, platform_id, market_country, source_currency, amount_original, amount_usd, status, payment_date)
-- vw_market_revenue(platform_id, market_name, market_country, revenue_date, revenue_usd, payments_count)
-- vw_agent_perf(agent_id, agent_role, platform_id, revenue_date, revenue_usd, payments_count)
+- vw_market_revenue(platform_id, market_name, market_country, revenue_date, revenue_usd, payments_count, payments_without_rate)
+- vw_agent_perf(agent_id, agent_role, platform_id, revenue_date, revenue_usd, payments_count, payments_without_rate)
+
+revenue_usd and amount_usd leave out payments whose exchange rate is missing; payments_without_rate counts them.
 
 HARD RULES (a safety validator will reject violations):
 - Output ONLY valid JSON in this exact shape: {"sql":"SELECT ... LIMIT ..."}.
