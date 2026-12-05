@@ -25,7 +25,8 @@ market is a legitimate property; secondary SEO properties are not deduplicated.
 
 ## Exchange rates behind USD figures
 
-`exchange_rates` lists each currency's source, average rate and rate dates. `basis`:
+`exchange_rates` (in each stream, and in `coverage` for exact collections, trends and market
+breakdowns) lists each currency's source, average rate and rate dates. `basis`:
 `official` is the central bank; `fallback` is a market rate used because no official
 rate was available; `market` is the rate used before December 2026; `manual` was entered
 in CRM settings; `missing` means those payments are not in the USD total. A

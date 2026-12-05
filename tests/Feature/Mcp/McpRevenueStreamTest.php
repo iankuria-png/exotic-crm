@@ -220,7 +220,8 @@ class McpRevenueStreamTest extends TestCase
         $this->assertEquals(['TZS' => 155000], $byCountry['Tanzania']['gross_sales']['local']);
         $this->assertEqualsWithDelta(57.82, $byCountry['Tanzania']['gross_sales']['usd'], 0.05);
 
-        $rates = collect($data['exchange_rates'])->keyBy('currency');
+        $rates = collect($data['streams'][0]['exchange_rates'])->keyBy('currency');
+        $this->assertArrayNotHasKey('exchange_rates', $data, 'Top-level fields break connectors that cached the older output schema.');
         $this->assertSame(['official', 'Bank of Tanzania', '2026-12-03', '2026-12-04', 0],
             array_values(array_intersect_key($rates['TZS'], array_flip(['basis', 'source_name', 'rate_date_from', 'rate_date_to', 'carried_forward_days']))));
         $this->assertEqualsWithDelta(2680.6, $rates['TZS']['local_per_unit'], 0.1);

@@ -69,6 +69,8 @@ final class RevenueReportingService
             'unknown_funding' => $this->money($included->where('funding', 'unknown')),
             'fx_missing_payment_count' => $included->whereNull('normalized_minor')->count(),
             'fx_stale_payment_count' => $included->where('fx_stale', true)->count(),
+            // Inside coverage so connectors holding an older output schema still accept the answer.
+            'exchange_rates' => $this->exchangeRates($included),
             'caveats' => $caveats,
         ];
         $partial = $excluded->isNotEmpty() || $coverage['fx_missing_payment_count'] > 0 || $coverage['missing_reference_count'] > 0
@@ -76,7 +78,7 @@ final class RevenueReportingService
 
         return [
             'window' => $window->serialize() + ['reporting_currency' => 'USD'], ...$this->totals($included),
-            'exchange_rates' => $this->exchangeRates($included), 'categories' => $categories, 'countries' => $countries, 'platforms' => $siteRows->all(), 'coverage' => $coverage,
+            'categories' => $categories, 'countries' => $countries, 'platforms' => $siteRows->all(), 'coverage' => $coverage,
             '_report_meta' => ['result_state' => $partial ? 'partial' : ($included->isEmpty() ? 'no_data' : 'complete'),
                 'coverage' => [$coverage], 'caveats' => $caveats, 'row_count' => $included->count(), 'filters' => $window->serialize() + ['country' => $arguments['country'] ?? null, 'platform_id' => $arguments['platform_id'] ?? null, 'reporting_currency' => 'USD', 'requested_reporting_currency' => $arguments['reporting_currency'] ?? null]],
             // Private transient rows are removed by summary/trend/market presenters.
@@ -196,7 +198,7 @@ final class RevenueReportingService
             };
         }
 
-        return ['window' => $report['window'], 'bucket' => $bucket, 'exchange_rates' => $report['exchange_rates'], 'points' => $points,
+        return ['window' => $report['window'], 'bucket' => $bucket, 'points' => $points,
             'coverage' => $report['coverage'], '_report_meta' => $report['_report_meta']];
     }
 
@@ -208,7 +210,7 @@ final class RevenueReportingService
     private function presentMarkets(array $report): array
     {
 
-        return ['window' => $report['window'], 'exchange_rates' => $report['exchange_rates'], 'total' => $report['new_cash']['normalized_total'],
+        return ['window' => $report['window'], 'total' => $report['new_cash']['normalized_total'],
             'channels' => [], 'markets' => array_map(fn ($row) => $row + [
                 'value' => $row['new_cash']['normalized_total'], 'normalized_total' => $row['new_cash']['normalized_total'], 'normalized_currency' => 'USD',
                 'source_breakdown' => $row['new_cash']['source_breakdown'], 'payments_count' => $row['new_cash']['payments_count'],

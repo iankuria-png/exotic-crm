@@ -61,6 +61,7 @@ final class RevenueStreamReport
                 ->concat($attempts->whereIn('purpose', $purposes));
             $figures = fn (Collection $group) => $this->figures($group, $settlement !== null);
             $reports[] = ['stream' => $key, ...$figures($rows),
+                'exchange_rates' => $this->collections->exchangeRates($rows->where('state', 'successful')),
                 'countries' => $rows->groupBy(fn ($row) => $sites[$row->platform_id]->country)
                     ->map(fn ($group, $country) => ['country' => $country, ...$figures($group),
                         'websites' => $group->groupBy('platform_id')->sortKeys()->map(fn ($items, $id) => [
@@ -75,9 +76,7 @@ final class RevenueStreamReport
         $count = array_sum(array_map(fn ($report) => count($report['countries']), $reports));
         $partial = $settled->contains(fn ($row) => $row->normalized_minor === null || $row->disposition !== 'included' || $row->funding === 'unknown');
 
-        $included = $settled->where('disposition', 'included');
-
-        return ['window' => $window->serialize() + ['bucket' => $bucket], 'exchange_rates' => $this->collections->exchangeRates($included), 'streams' => $reports, '_report_meta' => [
+        return ['window' => $window->serialize() + ['bucket' => $bucket], 'streams' => $reports, '_report_meta' => [
             'result_state' => $count === 0 ? 'no_data' : ($partial ? 'partial' : 'complete'),
             'row_count' => $count,
             'caveats' => [
