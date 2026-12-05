@@ -68,4 +68,13 @@ return [
         'global_per_minute' => (int) env('CRM_IMAGE_PROXY_GLOBAL_PER_MINUTE', 120),
     ],
 
+    // Requests per minute from market sites that sign their calls. Busiest market on
+    // 4 December 2026: 546 a minute; busiest server (11 markets): 595. Keep the server
+    // ceiling above one market's allowance, and within what the CRM's PHP workers can serve.
+    'site_api' => [
+        'page_per_minute' => (int) env('CRM_SITE_API_PAGE_PER_MINUTE', 750),
+        'action_per_minute' => (int) env('CRM_SITE_API_ACTION_PER_MINUTE', 120),
+        'server_per_minute' => (int) env('CRM_SITE_API_SERVER_PER_MINUTE', 1200),
+    ],
+
 ];

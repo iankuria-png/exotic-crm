@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\SignedSiteIdentity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
@@ -18,6 +19,15 @@ class RouteServiceProvider extends ServiceProvider
      * @var string
      */
     public const HOME = '/home';
+
+    /** Signed calls a market site makes on every profile view. */
+    private const SITE_PAGE_VIEW_CALLS = [
+        'api/wp-svc/contact-unlock/config',
+        'api/wp-svc/contact-unlock/events',
+        'api/wp-svc/premium-content/catalog',
+        'api/wp-svc/premium-content/entitlements',
+        'api/wp-svc/send-love/config',
+    ];
 
     /**
      * Define your route model bindings, pattern filters, and other route configuration.
@@ -68,6 +78,22 @@ class RouteServiceProvider extends ServiceProvider
                 // heartbeat. Key per user so one busy operator cannot throttle
                 // teammates sharing an office IP.
                 return Limit::perMinute(300)->by('crm-user:' . $user->getAuthIdentifier());
+            }
+
+            // Several market sites share one server IP, so signed site traffic is
+            // limited per market. The per-market limit is checked first: requests it
+            // refuses must not use up the server ceiling the other markets rely on.
+            // That ceiling also stops a shared-key holder rotating platform ids.
+            if ($platformId = app(SignedSiteIdentity::class)->platformId($request)) {
+                // Fallbacks cover a deploy whose config cache is not rebuilt yet; 0 would refuse everyone.
+                $kind = $request->is(self::SITE_PAGE_VIEW_CALLS) ? 'page' : 'action';
+
+                return [
+                    Limit::perMinute((int) config("crm.site_api.{$kind}_per_minute", 120))
+                        ->by("site-{$kind}:{$platformId}:{$request->ip()}"),
+                    Limit::perMinute((int) config('crm.site_api.server_per_minute', 1200))
+                        ->by('site-server:'.$request->ip()),
+                ];
             }
 
             // Unauthenticated requests (login screen bootstrap: setup status,

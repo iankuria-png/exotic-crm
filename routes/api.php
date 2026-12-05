@@ -118,6 +118,9 @@ Route::get('/ping', function () {
     return response()->json(['message' => 'API is working!']);
 });
 
+// Signed site routes are limited per market by the `api` limiter. Do not add
+// throttle:N,1 to them: it counts by IP, and markets share server IPs.
+
 // ==================== SEO ENGINE — WP service routes (HMAC auth) ====================
 Route::middleware(['wp.service.auth'])->prefix('wp-svc/seo')->group(function () {
     Route::post('/generate-bio', [WpSeoController::class, 'generateBio']);
@@ -237,7 +240,7 @@ Route::prefix('crm/setup')->middleware('throttle:5,1')->group(function () {
 });
 
 // CRM Protected Routes (Sanctum token required)
-Route::prefix('wp-svc/flexible-amounts')->middleware(['wallet.auth:access', 'throttle:120,1'])->group(function () {
+Route::prefix('wp-svc/flexible-amounts')->middleware('wallet.auth:access')->group(function () {
     Route::post('/catalogue', [\App\Http\Controllers\Wp\FlexibleAmountsController::class, 'catalogue']);
     Route::post('/quote', [\App\Http\Controllers\Wp\FlexibleAmountsController::class, 'quote']);
     Route::post('/checkout', [\App\Http\Controllers\Wp\FlexibleAmountsController::class, 'start']);
@@ -1487,13 +1490,13 @@ Route::middleware(['auth:sanctum', 'crm.session-token', 'crm.active', 'crm.imper
 });
 
 // Every premium route verifies the calling market's HMAC, including buyer access while selling is paused.
-Route::prefix('wp-svc/premium-content')->middleware(['wallet.auth:write', 'throttle:120,1'])->group(function () {
+Route::prefix('wp-svc/premium-content')->middleware('wallet.auth:write')->group(function () {
     $controller = \App\Http\Controllers\Wp\PremiumContentController::class;
     foreach (['config' => 'config', 'owner-state' => 'ownerState', 'assets' => 'registerAsset', 'offers' => 'saveOffer', 'catalog' => 'catalog', 'intents' => 'intent', 'lifecycle' => 'lifecycle', 'owner-stats' => 'ownerState'] as $path => $method) Route::post($path, [$controller, $method]);
     Route::post('offers/{id}', [$controller, 'saveOffer']);
     Route::post('assets/{id}/visibility', [$controller, 'visibility']);
 });
-Route::prefix('wp-svc/premium-content')->middleware(['wallet.auth:access', 'throttle:120,1'])->group(function () {
+Route::prefix('wp-svc/premium-content')->middleware('wallet.auth:access')->group(function () {
     $controller = \App\Http\Controllers\Wp\PremiumContentController::class;
     foreach (['entitlements' => 'entitlements', 'restore' => 'restore', 'devices/forget' => 'forget', 'reports' => 'report', 'access-grant' => 'grant'] as $path => $method) Route::post($path, [$controller, $method]);
     Route::post('purchases/{ref}/status', [$controller, 'status']);
@@ -1504,7 +1507,7 @@ Route::middleware('wallet.auth:write')->prefix('wallet/monetization')->group(fun
     Route::post('activate', [\App\Http\Controllers\Wp\PremiumContentController::class, 'activate']);
 });
 
-Route::prefix('wp-svc/send-love')->middleware(['wallet.auth:access', 'throttle:120,1'])->group(function () {
+Route::prefix('wp-svc/send-love')->middleware('wallet.auth:access')->group(function () {
     $c = \App\Http\Controllers\Wp\SendLoveController::class;
     foreach (['config'=>'config','intents'=>'intent','owner-summary'=>'summary','gifts/seen'=>'seen','visibility'=>'visibility'] as $path=>$method) Route::post($path,[$c,$method]);
     Route::post('gifts/{ref}/status',[$c,'status']);
@@ -1514,13 +1517,13 @@ Route::prefix('wp-svc/send-love')->middleware(['wallet.auth:access', 'throttle:1
     Route::post('gifts/{ref}/simulate',[$c,'simulate']);
 });
 
-Route::middleware(['wp.service.auth','throttle:60,1'])->group(function () {
+Route::middleware('wp.service.auth')->group(function () {
     Route::post('/payment-recovery/status', [\App\Http\Controllers\API\PaymentRecoveryStatusController::class,'status']);
     Route::post('/payment-recovery/checkout', [\App\Http\Controllers\API\PaymentRecoveryStatusController::class,'checkout']);
 });
 
 // Advertiser Tours have their own server-owned environment and signed identity.
-Route::prefix('wp-svc/tours')->middleware(['tours.auth', 'throttle:60,1'])->group(function () {
+Route::prefix('wp-svc/tours')->middleware('tours.auth')->group(function () {
     $controller = \App\Http\Controllers\Wp\TourController::class;
     Route::post('config', [$controller, 'config']);
     Route::post('catalog', [$controller, 'catalog']);

@@ -1,3 +1,5 @@
+- Market sites refused by CRM rate limit (5 Dec): [task](tasks/site-api-rate-limit-2026-12-05.md) — PUSHED, cPanel pull pending. Market servers shared 120 calls/min per IP; now limited per market.
+
 - MCP revenue by stream (4 Dec): [task](tasks/mcp-revenue-streams-2026-12-04.md) — content sales, unlocks and subscriptions reported separately through exotic_revenue_summary; tested and reconciled with production read-only. Ian approved push and deploy on 4 Dec; the task has the release steps.
 
 - MCP balance wording (3 Dec): [task](tasks/mcp-balance-review-wording-2026-12-03.md) — read-only correction: processing review no longer emits receiving_capture_suspended or makes an otherwise fresh verified SMS balance stale. Real age/conflict/source warnings and all account/payment gates retained.16tests/87assertions + lint/Pint4 PASS; backend only, no build/migration/config change. Exact-base scoped release; live payload verification required.
