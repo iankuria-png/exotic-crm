@@ -570,19 +570,21 @@ function OperationsDashboard({ user }) {
                     : <CurrencyAmount breakdown={revenueWindowBreakdown} scalarAmount={revenueWindow} fallbackCurrency={selectedCurrency} stackClassName="text-2xl leading-tight font-semibold tracking-tight text-slate-900" />
             );
 
-    const revenueHint = recentPaymentsCount > 0
+    // Collected revenue matches the CEO dashboard: paid (new-cash) payments across all products.
+    const collectedPaymentsCount = hasDashboardError ? null : asNumber(kpis.collected_payments_window ?? recentPaymentsCount);
+    const revenueHint = collectedPaymentsCount > 0
         ? isAllMarketsScope
-            ? `${recentPaymentsCount} payments across accessible markets`
+            ? `${collectedPaymentsCount} cash payments across accessible markets · all products`
             : isMixedRevenue
-                ? `${recentPaymentsCount} payments • ${reportingCurrency.isFlat ? `normalized to ${kpis.normalized_currency || reportingCurrency.targetCurrency}` : 'mixed currencies'}`
-                : `${recentPaymentsCount} payments • avg ${formatCurrency(averageTicketWindow, resolvedRevenueCurrency)}`
-        : 'No successful payments in selected range';
+                ? `${collectedPaymentsCount} cash payments • ${reportingCurrency.isFlat ? `normalized to ${kpis.normalized_currency || reportingCurrency.targetCurrency}` : 'mixed currencies'}`
+                : `${collectedPaymentsCount} cash payments • avg ${formatCurrency(averageTicketWindow, resolvedRevenueCurrency)} · all products`
+        : 'No cash payments in selected range';
 
     const revenueSubHint = isAllMarketsScope
         ? reportingCurrency.isFlat
             ? 'Market-level revenue detail is shown in Top Performing Countries below.'
             : 'Switch to Flat for one pan-African total, or use Top Performing Countries below.'
-        : revenueDeltaLabel || 'No comparable single-currency baseline';
+        : revenueDeltaLabel || 'No comparable baseline yet';
 
     const metrics = hasDashboardError ? [
         {

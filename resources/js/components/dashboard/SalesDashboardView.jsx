@@ -1356,7 +1356,7 @@ export default function SalesDashboardView({ user, navigate }) {
                                     stackClassName="crm-mono"
                                 />
                             )}
-                            meta={revenueCurrencies.length > 1 ? 'Mixed-currency revenue in this scope' : `Window anchored to ${selectedRange.label.toLowerCase()}`}
+                            meta={revenueCurrencies.length > 1 ? 'Mixed-currency cash across all products' : `Cash across all products · ${selectedRange.label.toLowerCase()}`}
                             subMeta={revenueDeltaLabel}
                             featured
                             actionLabel="Open payments"

@@ -21,6 +21,7 @@ use App\Services\ClientSyncRunService;
 use App\Services\MarketAuthorizationService;
 use App\Services\PaymentRecoveryMetricService;
 use App\Services\RenewalService;
+use App\Services\Reporting\CollectedCashWindow;
 use App\Services\ReportingCurrencyService;
 use App\Services\MissedChatsCountService;
 use App\Services\WpSyncService;
@@ -49,7 +50,8 @@ class DashboardController extends Controller
         private readonly ReportingCurrencyService $reportingCurrencyService,
         private readonly ClientSyncRunService $clientSyncRunService,
         private readonly PaymentRecoveryMetricService $paymentRecoveryMetricService,
-        private readonly ChurnAggregatorService $churnAggregatorService
+        private readonly ChurnAggregatorService $churnAggregatorService,
+        private readonly CollectedCashWindow $collectedCashWindow
     ) {}
 
     public function summary(Request $request)
@@ -213,26 +215,24 @@ class DashboardController extends Controller
                 $unmatchedQueueQuery->whereIn('platform_id', $platformIds);
             }
 
-            $windowSeconds = max(1, $to->diffInSeconds($from) + 1);
-            $previousFrom = (clone $from)->subSeconds($windowSeconds);
-            $previousTo = (clone $from)->subSecond();
-            $previousRevenueQuery = Payment::query()
-                ->reportableSuccessful()
-                ->excludingWalletTopups()
-                ->whereBetween('created_at', [$previousFrom, $previousTo]);
-            if (is_array($platformIds)) {
-                $previousRevenueQuery->whereIn('platform_id', $platformIds);
-            }
-
             $completedPaymentsWindow = (clone $paymentsWindowQuery)->count();
 
-            // Per-currency breakdowns for all revenue KPIs. scalar_amount is null when
-            // multiple currencies are present so the frontend cannot display a wrong total.
-            $revenueWindowBreakdown = CurrencyBreakdown::fromPaymentQuery(clone $paymentsWindowQuery);
-            $revenuePreviousBreakdown = CurrencyBreakdown::fromPaymentQuery(clone $previousRevenueQuery);
+            // Collected revenue uses the CEO dashboard / MCP cash definition so both
+            // dashboards report the same figure: new cash across every product,
+            // repeated receipts removed, wallet-funded purchases excluded, EAT days.
+            // scalar_amount is null when several currencies are present.
+            $collectedCash = $this->collectedCashWindow->summarize(
+                is_array($platformIds) ? $platformIds : null,
+                $from->toDateString(),
+                $to->toDateString(),
+                $targetCurrency
+            );
+            $revenueWindowBreakdown = $collectedCash['selected'];
+            $revenuePreviousBreakdown = $collectedCash['prior'];
+            $collectedPaymentsWindow = $revenueWindowBreakdown['payments_count'];
             $walletTopupBreakdown = CurrencyBreakdown::fromPaymentQuery(clone $walletTopupsWindowQuery);
-            $revenueWindowNormalized = $this->normalizePaymentQueryForMode(clone $paymentsWindowQuery, $targetCurrency, $shouldNormalizeRevenue);
-            $revenuePreviousNormalized = $this->normalizePaymentQueryForMode(clone $previousRevenueQuery, $targetCurrency, $shouldNormalizeRevenue);
+            $revenueWindowNormalized = $shouldNormalizeRevenue ? $revenueWindowBreakdown['normalized'] : $this->emptyNormalizationPayload($targetCurrency);
+            $revenuePreviousNormalized = $shouldNormalizeRevenue ? $revenuePreviousBreakdown['normalized'] : $this->emptyNormalizationPayload($targetCurrency);
             $walletTopupNormalized = $this->normalizePaymentQueryForMode(clone $walletTopupsWindowQuery, $targetCurrency, $shouldNormalizeRevenue);
             $this->recordDashboardTimingCheckpoint(
                 'normalize_revenue_windows',
@@ -255,15 +255,14 @@ class DashboardController extends Controller
 
             $walletTopupsWindow = (clone $walletTopupsWindowQuery)->count();
 
-            // Average ticket and delta only make sense for a single-currency scope.
-            $averageTicket = (! $isMixed && $completedPaymentsWindow > 0 && $revenueWindow !== null)
-                ? round($revenueWindow / $completedPaymentsWindow, 2)
+            // Average ticket only makes sense for a single-currency scope.
+            $averageTicket = (! $isMixed && $collectedPaymentsWindow > 0 && $revenueWindow !== null)
+                ? round($revenueWindow / $collectedPaymentsWindow, 2)
                 : null;
 
-            $prevRevScalar = $revenuePreviousBreakdown['scalar_amount'];
-            $revenueDeltaPercent = (! $isMixed && $revenuePreviousBreakdown['currency_count'] <= 1 && $prevRevScalar !== null && $prevRevScalar > 0 && $revenueWindow !== null)
-                ? round((($revenueWindow - $prevRevScalar) / $prevRevScalar) * 100, 1)
-                : null;
+            // Same comparison as the CEO card: equal elapsed prior interval, compared
+            // in the reporting currency so mixed-currency scopes still get a delta.
+            $revenueDeltaPercent = $collectedCash['change_percent'];
 
             $paymentRecoveryPending = (clone $awaitingPaymentsQuery)->count();
             $paymentRecoveryFailed = (clone $failedPaymentsQuery)->count();
@@ -380,6 +379,9 @@ class DashboardController extends Controller
                     'completed_payments_window' => $completedPaymentsWindow,
                     'completed_payments_mtd' => $completedPaymentsWindow,
                     'recent_payments' => $completedPaymentsWindow,
+                    'collected_payments_window' => $collectedPaymentsWindow,
+                    'revenue_basis' => 'collected_cash_all_products',
+                    'revenue_window_bounds' => $collectedCash['window'],
                     'revenue_window' => $revenueWindow,
                     'revenue_window_breakdown' => $revenueWindowBreakdown['breakdown'],
                     'revenue_window_normalized' => $revenueWindowNormalized['normalized_total'],
