@@ -33,6 +33,28 @@ class McpClientCompatibilityTest extends TestCase
         }
     }
 
+    public function test_revenue_answers_only_contain_fields_their_output_schema_declares(): void
+    {
+        Config::set('mcp.enabled', true);
+        Config::set('mcp.waves.contracts', true);
+        $user = User::factory()->create(['role' => 'admin']);
+        $names = ['exotic_revenue_summary', 'exotic_revenue_trend', 'exotic_market_breakdown'];
+        $token = $user->createToken('mcp:schema-fit', array_merge(['mcp:read'], array_map(fn ($name) => 'mcp:tool:'.$name, $names)), now()->addDay())->plainTextToken;
+        $schemas = collect($this->rpc($token, 'tools/list', [])->assertOk()->json('result.tools'))->keyBy('name')
+            ->map(fn ($tool) => $tool['outputSchema']['properties']['data']);
+        $window = ['from' => '2026-11-01', 'to' => '2026-11-23'];
+
+        // Clients reject structured content with fields the output schema does not declare.
+        foreach ([['exotic_revenue_summary', $window + ['stream' => 'all', 'bucket' => 'day']], ['exotic_revenue_summary', $window],
+            ['exotic_revenue_summary', ['window' => '7d']], ['exotic_revenue_trend', $window], ['exotic_market_breakdown', $window]] as [$name, $arguments]) {
+            $data = $this->rpc($token, 'tools/call', ['name' => $name, 'arguments' => $arguments])->assertOk()->json('result.structuredContent.data');
+            $this->assertIsArray($data, $name.' '.json_encode($arguments).' returned no structured data.');
+            $this->assertFalse($schemas[$name]['additionalProperties']);
+            $this->assertSame([], array_values(array_diff(array_keys($data), array_keys($schemas[$name]['properties']))),
+                $name.' '.json_encode($arguments).' returned fields its output schema does not declare.');
+        }
+    }
+
     public function test_2026_resource_read_matches_document_tool_for_each_discoverable_context_resource(): void
     {
         Config::set('mcp.enabled', true);

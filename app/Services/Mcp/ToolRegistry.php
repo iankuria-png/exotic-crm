@@ -158,6 +158,7 @@ class ToolRegistry
                 'additionalProperties' => false,
                 'properties' => [
                     'window' => ['type' => 'object'],
+                    'exchange_rates' => ['type' => 'array'],
                     'streams' => ['type' => 'array'],
                     'metrics' => ['type' => 'object'],
                     'customer_mix' => ['type' => 'object'],
@@ -173,6 +174,7 @@ class ToolRegistry
                 'properties' => [
                     'window' => ['type' => 'object'],
                     'bucket' => ['type' => 'string'],
+                    'exchange_rates' => ['type' => 'array'],
                     'points' => ['type' => 'array'],
                     'coverage' => ['type' => 'object'],
                 ],
@@ -184,6 +186,7 @@ class ToolRegistry
                 'properties' => [
                     'window' => ['type' => 'object'],
                     'total' => ['type' => ['number', 'null']],
+                    'exchange_rates' => ['type' => 'array'],
                     'channels' => ['type' => 'array'],
                     'markets' => ['type' => 'array'],
                     'countries' => ['type' => 'array'],
