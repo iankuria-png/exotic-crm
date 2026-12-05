@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\Deal;
 use App\Models\Product;
 use App\Models\ProductPrice;
+use App\Services\Ewms\PaymentConfirmationEvidence;
 use App\Support\PhoneNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -50,24 +51,11 @@ class PaymentMatchingService
      */
     public function confirmMatch(Payment $payment, int $clientId, int $confirmedBy): Payment
     {
-        app(\App\Services\Collections\CollectionWriterGuard::class)->assertPayment($payment);
-        abort_if($payment->isVisitorPayment(), 422, 'Visitor payments cannot match advertisers.');
-        abort_if(\Illuminate\Support\Facades\Schema::hasTable('payment_attributions') && in_array($payment->attribution?->attribution_state,['archived','disputed'],true),422,'Historical or disputed attribution requires a reviewed correction before matching.');
-        abort_if(\Illuminate\Support\Facades\Schema::hasTable('payment_attributions') && $payment->attribution?->original_client_id && (int)$payment->attribution->original_client_id !== $clientId,422,'Changing the original customer requires an audited attribution correction.');
-        Client::where('platform_id',$payment->platform_id)->findOrFail($clientId);
-        $needsService=in_array($payment->status,Payment::SUCCESSFUL_STATUSES,true) && $this->isSubscriptionPayment($payment) && !app(PaymentRecoveryEvidencePolicy::class)->benefit($payment);
-        $payment->update([
-            'client_id' => $clientId,
-            'match_confidence' => 'manual',
-            'confirmed_by' => $confirmedBy,
-            'confirmed_at' => now(),
-            'reconciliation_confidence' => $this->confidenceService->fromMatchConfidence('manual'),
-            'reconciliation_state' => $needsService ? 'manual_review' : 'resolved',
-        ]);
+        [$payment, $needsService] = $payment->getConnection()->transaction(function () use ($payment, $clientId, $confirmedBy): array {
+            return $this->recordStaffMatch($payment->newQuery()->lockForUpdate()->findOrFail($payment->getKey()), $clientId, $confirmedBy);
+        });
 
-        $payment = $payment->fresh();
-
-        // Automatically create deal if payment is completed
+        // Automatically create a deal after committing the confirmation.
         if ($needsService && !$this->isSandboxPayment($payment)
         ) {
             try {
@@ -84,6 +72,31 @@ class PaymentMatchingService
         }
 
         return $payment->fresh();
+    }
+
+    private function recordStaffMatch(Payment $payment, int $clientId, int $confirmedBy): array
+    {
+        app(\App\Services\Collections\CollectionWriterGuard::class)->assertPayment($payment);
+        abort_if($payment->isVisitorPayment(), 422, 'Visitor payments cannot match advertisers.');
+        abort_if(\Illuminate\Support\Facades\Schema::hasTable('payment_attributions') && in_array($payment->attribution?->attribution_state,['archived','disputed'],true),422,'Historical or disputed attribution requires a reviewed correction before matching.');
+        abort_if(\Illuminate\Support\Facades\Schema::hasTable('payment_attributions') && $payment->attribution?->original_client_id && (int)$payment->attribution->original_client_id !== $clientId,422,'Changing the original customer requires an audited attribution correction.');
+        Client::where('platform_id',$payment->platform_id)->findOrFail($clientId);
+        $needsService=in_array($payment->status,Payment::SUCCESSFUL_STATUSES,true) && $this->isSubscriptionPayment($payment) && !app(PaymentRecoveryEvidencePolicy::class)->benefit($payment);
+        $hasEarlierConfirmer = (int) $payment->confirmed_by > 0;
+        $payment->update([
+            'client_id' => $clientId,
+            'match_confidence' => 'manual',
+            'confirmed_by' => $confirmedBy,
+            'confirmed_at' => now(),
+            'reconciliation_confidence' => $this->confidenceService->fromMatchConfidence('manual'),
+            'reconciliation_state' => $needsService ? 'manual_review' : 'resolved',
+        ]);
+
+        if (! $hasEarlierConfirmer) {
+            app(PaymentConfirmationEvidence::class)->record($payment, $confirmedBy, PaymentConfirmationEvidence::STAFF_MATCH);
+        }
+
+        return [$payment->fresh(), $needsService];
     }
 
     /**

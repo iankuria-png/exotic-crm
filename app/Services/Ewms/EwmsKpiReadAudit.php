@@ -24,14 +24,14 @@ class EwmsKpiReadAudit
                 'from' => $input['from'] ?? null,
                 'to' => $input['to'] ?? null,
                 'limit' => $input['limit'] ?? null,
-                'contract' => EwmsKpiAccess::CONTRACT,
+                'contract' => $result['meta']['contract'],
                 'population' => 'crm_cs_revenue',
                 'generated_at' => $result['meta']['generated_at'],
                 'returned_count' => count($result['data']),
                 'request_id' => $request->attributes->get('request_id'),
                 'truncated' => $result['meta']['truncated'] ?? false,
                 'missing_count' => count($result['meta']['missing_payment_ids'] ?? []),
-            ],
+            ] + array_intersect_key($result['meta'], ['attribution_basis' => true]),
             'created_at' => now(),
         ]);
         if (! $audit->save()) {

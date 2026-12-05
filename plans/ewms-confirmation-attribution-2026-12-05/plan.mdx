@@ -1,0 +1,49 @@
+---
+title: Verified payment confirmation for EWMS v2
+objective: Give EWMS a durable confirmation actor and complete daily totals, and let CRM staff understand the evidence in Payment diagnostics.
+status: implementation authorized
+owner: Ian Kuria
+date: 2026-12-05
+scope: CRM evidence capture, two protected v2 reads, and the existing CRM payment diagnostics drawer
+non_goals:
+  - EWMS employee assignment, approval, or scheduling
+  - Production rollout or historical bulk attribution
+---
+
+In Payments → Payment diagnostics, staff can see who confirmed a payment alongside the subscription activation evidence. The two roles can belong to different people. A historical payment with no verified confirmation is still counted in EWMS and is available for review.
+
+<Wireframe surface="panel" title="Payment diagnostics with a recorded confirmer" html="<section style='background:var(--wf-paper);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:18px;color:var(--wf-ink);max-width:600px'><b>Payment diagnostics</b><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);margin-top:12px;padding:12px'><small style='color:var(--wf-muted)'>PAYMENT CONFIRMATION</small><div><strong>Amina Otieno</strong></div><div>5 Dec 2026, 09:15 UTC</div><small style='color:var(--wf-muted)'>Verified CRM confirmation</small></div><div style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);margin-top:10px;padding:12px'><small style='color:var(--wf-muted)'>SUBSCRIPTION ACTIVATION</small><div><strong>Automatic activation</strong></div><div>5 Dec 2026, 09:17 UTC</div></div></section>" />
+
+<Wireframe surface="mobile" title="Payment with historical confirmation information" html="<section style='background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-radius);padding:14px;color:var(--wf-ink);max-width:320px'><small style='color:var(--wf-muted)'>PAYMENT CONFIRMATION</small><div><strong>Confirmation actor unverified</strong></div><p style='color:var(--wf-muted)'>CRM shows a historical confirmer. EWMS will leave this payment unassigned for review.</p><div>Historical entry · James Ochieng</div></section>" />
+
+The drawer uses the existing slate and teal palette, sentence-case labels, and a stable reading order on both phone and desktop. It inherits the existing drawer transition, keeps evidence visible immediately, and adds no new animated gate or interaction.
+
+<Callout tone="decision" body="Capture the first qualifying staff confirmation in a dedicated record keyed by payment. Preserve its actor and timestamp through rematching, retries and account changes. Historical rows without that durable record remain in the unassigned group. V2 uses the v1 reporting date, and the CRM drawer shows the confirmation event time separately." />
+
+Existing v1 records expose a legacy `crm_user_id` field. V2 returns `payment_id`, `platform_id`, `recorded_at`, `recorded_on`, `currency`, `candidate_amount`, `reportable_success`, `payment_status`, `reference` and `confirmed_by_crm_user_id`. `recorded_at` and `recorded_on` use the existing reporting instant and UTC day. The CRM drawer shows the confirmation event time with its own label. Records metadata includes `returned_count`, `truncated` and `missing_payment_ids`. Each successful audit records the contract and attribution basis.
+
+<DataModel name="payment_confirmation_evidence (new)" fields={[{"name":"payment_id","type":"unsigned bigint primary key","note":"Insert at most one record per payment on a known staff confirmation."},{"name":"platform_id","type":"unsigned bigint","note":"Join to the evidence only if the payment’s market still matches."},{"name":"crm_user_id","type":"positive unsigned bigint","note":"Historical ID independent of later identity changes."},{"name":"confirmed_at","type":"UTC datetime"},{"name":"source","type":"string","note":"An allow-listed action that recorded the confirmation."}]} />
+
+<Endpoint method="POST" path="/api/internal/ewms/kpi/v2/payment-evidence" auth="Dedicated active EWMS account, exact Sanctum evidence ability, v2 feature flag, platform allow-list and existing limits." request="Existing v1 date-range and bounded payment-ID inputs." response="Safe v2 fields from Magonya’s example with nullable confirmed_by_crm_user_id and explicit attribution basis." errors="Existing validation, authorization, throttling and unavailable semantics." />
+
+<Endpoint method="POST" path="/api/internal/ewms/kpi/v2/payment-evidence/summary" auth="Same identity and platform boundary as the v2 records route." request="Platform IDs and inclusive UTC date range, bounded to 93 days." response="Complete totals by UTC day, platform, nullable confirmation actor and native currency." />
+
+<Steps items={[
+  {"title":"Capture proven staff confirmation","reuses":"Successful PaymentMatchingService::confirmMatch, explicit staff-entered payments in DealPaymentService, ManualPaymentBundleService::finalizeSuccessfulCommit, ManualPaymentSubmissionService::markSubmissionReview approval, CollectionReviewService::confirm, and verified manual collection sale finalization.","adds":"Transaction-bound first confirmation storage on the payment connection. Check for a preexisting confirmer on the locked payment before rematching. Keep corrections, imports, automatic provider flows, failed payments, closure, legacy bundle finance approval and activation-only paths out of capture.","verify":"Different actors, duplicate retries, rollback with payment write, legacy rows and provider regression."},
+  {"title":"Expose the versioned contract","reuses":"routes/ewms.php, the v1 evidence projection, request validation, token isolation, read-only connection and audit flow.","adds":"V2 routes, response mapping, nullable actor group and default-off pilot flag. A narrow outer middleware records v2 denials in a separate minimal table because audit_log requires a real CRM actor. Existing audit_log holds authenticated successful reads. The middleware scope is two exact POST paths and observes auth and throttle failures.","verify":"Reconcile v1 totals against v2 grouped totals, exercise refresh and authorization, and verify redaction."},
+  {"title":"Show the evidence in the drawer","reuses":"SubscriptionActivationAuditService and ActivationResponsibility.jsx.","adds":"A compact confirmation section with verified, historical and unknown states, followed by activation details.","verify":"Open actual payment diagnostics using representative fixtures on desktop and phone. Check text wrap, keyboard behavior and reduced motion."}
+]} />
+
+<Risks items={[
+  {"risk":"Attributing a rematch or activation to a confirmer can assign the wrong employee.","mitigation":"Capture only explicit qualifying staff confirmation actions, keep the earliest immutable event, and leave uncertain history null.","impact":"high"},
+  {"risk":"A payment rollout could fail during migration or lose historical evidence on rollback.","mitigation":"Ship readers with v2 off. Before the capture table exists, payment processing continues and v2 stays unavailable. Once enabled, unavailable evidence returns 503. Retain evidence on application rollback. Migration down refuses to remove populated evidence tables.","impact":"high"},
+  {"risk":"New grouping changes the number of rows and may affect runtime.","mitigation":"Join by primary key and benchmark complete native summaries against a representative multi-market fixture.","impact":"medium"}
+]} />
+
+## Verification
+
+Run focused Laravel EWMS tests and payment lifecycle suites against disposable SQLite and MariaDB where available. Verify the existing diagnostics component in Chromium and compile the frontend against current remote main in an isolated source export. Before any separately authorized pilot, reconcile three cases with EWMS: primary agent, support agent, and actorless or failed payment.
+
+Plan audit round 1 found gaps in staff confirmation coverage, historical rematch handling, anonymous denial auditing, response fields and rollback. The implementation steps and data model incorporate those findings.
+
+Plan audit round 2 returned READY. The implementation isolates original collection sale fulfillment from corrections and verifies first-event capture when confirmation paths overlap.

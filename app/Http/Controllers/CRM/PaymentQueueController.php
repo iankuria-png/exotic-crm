@@ -1369,6 +1369,7 @@ class PaymentQueueController extends Controller
         $payload = [
             'payment' => $payment,
             'activation_responsibility' => app(\App\Services\SubscriptionActivationAuditService::class)->forPayment($payment),
+            'payment_confirmation_evidence' => app(\App\Services\Ewms\PaymentConfirmationEvidence::class)->forDiagnostics($payment),
             'failure' => [
                 'status' => $payment->status,
                 'stage' => $failureStage,

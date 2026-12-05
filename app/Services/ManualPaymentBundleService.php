@@ -1073,6 +1073,8 @@ class ManualPaymentBundleService
                     'start_date' => $now,
                     'end_date' => $expiresAt,
                 ])->save();
+                $evidence = app(\App\Services\Ewms\PaymentConfirmationEvidence::class);
+                $evidence->record($payment, $actorId, $evidence::STAFF_BUNDLE_COMMIT);
 
                 if ($targetDeal->client_id) {
                     Deal::query()

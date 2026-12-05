@@ -431,7 +431,7 @@ class CollectionSalesFulfillmentService
                         return;
                     }
                     $row->update(['state' => 'wp_verified', 'operation_result' => $operation]);
-                    app(SubscriptionProvisioningService::class)->recordVerifiedManualSaleItem($row);
+                    app(SubscriptionProvisioningService::class)->recordVerifiedManualSaleItem($row, captureConfirmation: true);
                     $row->update(['state' => 'confirmed', 'verified_at' => now(), 'last_error_code' => null, 'version' => $row->version + 1]);
                     DB::table('collection_sales_profile_holds')->where('item_id', $row->id)->where('operation_key', $row->operation_key)->delete();
                     $pending = $session->items()->where('state', '!=', 'confirmed')->exists();

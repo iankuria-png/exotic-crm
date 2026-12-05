@@ -32,20 +32,28 @@ class EwmsKpiPaymentEvidenceController extends Controller
 
     private function respond(Request $request, bool $summary): JsonResponse
     {
+        $v2 = EwmsKpiAccess::isV2Request($request);
         try {
             $input = $this->validated($request, $summary);
             $result = $summary
-                ? $this->query->dailySummaryForPlatforms($input['platform_ids'], $input['from'], $input['to'])
+                ? $this->query->dailySummaryForPlatforms($input['platform_ids'], $input['from'], $input['to'], $v2)
                 : (isset($input['payment_ids'])
-                    ? $this->query->byPaymentIdsForPlatforms($input['platform_ids'], $input['payment_ids'])
-                    : $this->query->recentForPlatforms($input['platform_ids'], $input['from'], $input['to'], $input['limit']));
+                    ? $this->query->byPaymentIdsForPlatforms($input['platform_ids'], $input['payment_ids'], $v2)
+                    : $this->query->recentForPlatforms($input['platform_ids'], $input['from'], $input['to'], $input['limit'], $v2));
             $result['meta'] = array_merge($result['meta'], [
-                'contract' => EwmsKpiAccess::CONTRACT,
+                'contract' => $v2 ? EwmsKpiAccess::V2_CONTRACT : EwmsKpiAccess::CONTRACT,
                 'population' => 'crm_cs_revenue',
                 'timezone' => 'UTC',
                 'date_basis' => 'completed_at_or_created_at',
                 'generated_at' => CarbonImmutable::now('UTC')->toIso8601ZuluString(),
             ]);
+            if ($v2) {
+                $result['meta']['attribution_basis'] = EwmsKpiAccess::V2_ATTRIBUTION_BASIS;
+                if (! $summary) {
+                    $result['meta']['returned_count'] = count($result['data']);
+                    $result['meta']['missing_payment_ids'] ??= [];
+                }
+            }
             $this->audit->record($request, $summary ? 'ewms_kpi_payment_evidence_summary_read' : 'ewms_kpi_payment_evidence_read', $input, $result);
 
             return response()->json($result)->header('Cache-Control', 'no-store');

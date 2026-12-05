@@ -4245,7 +4245,10 @@ export default function Payments() {
                                             </div>
                                         </section>
 
-                                        <ActivationResponsibility data={diagnosticsData.activation_responsibility} />
+                                        <ActivationResponsibility
+                                            data={diagnosticsData.activation_responsibility}
+                                            confirmationEvidence={diagnosticsData.payment_confirmation_evidence}
+                                        />
 
                                         {manualSubmissionData ? (
                                             <section id="payment-diagnostics-manual-proof" className="rounded-xl border border-slate-200 bg-white p-4">

@@ -281,6 +281,7 @@ class ManualPaymentSubmissionService
             throw new InvalidArgumentException('Unsupported manual review decision.');
         }
 
+        $alreadyApproved = $submission->review_decision === 'approved';
         $submission->forceFill([
             'review_decision' => $normalizedDecision,
             'reviewed_by' => $reviewerId,
@@ -290,8 +291,12 @@ class ManualPaymentSubmissionService
                 : null,
         ])->save();
 
-        if ($normalizedDecision === 'approved' && $submission->payment) {
-            app(\App\Services\Rebates\RebateGrantService::class)->afterSettlement($submission->payment);
+        if ($normalizedDecision === 'approved' && ($payment = $submission->payment()->first())) {
+            if (! $alreadyApproved) {
+                $evidence = app(\App\Services\Ewms\PaymentConfirmationEvidence::class);
+                $evidence->record($payment, $reviewerId, $evidence::STAFF_PROOF_APPROVAL);
+            }
+            app(\App\Services\Rebates\RebateGrantService::class)->afterSettlement($payment);
         }
 
         return $submission->fresh(['payment', 'client', 'platform', 'product', 'reviewer']);

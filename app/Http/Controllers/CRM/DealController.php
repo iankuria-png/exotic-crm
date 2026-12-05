@@ -541,7 +541,8 @@ class DealController extends Controller
                     $deal,
                     $client,
                     (string) $validated['payment_reference'],
-                    (int) $request->user()->id
+                    (int) $request->user()->id,
+                    confirmedByStaff: true,
                 );
             } elseif ($paymentMethod === 'link') {
                 $result = $this->dealPaymentService->startLinkPaymentForDeal(
@@ -1097,7 +1098,8 @@ class DealController extends Controller
                     $client,
                     (string) $validated['payment_reference'],
                     (int) $request->user()->id,
-                    $this->subscriptionLifecycleService->toPersistenceAttributes($lifecycle)
+                    $this->subscriptionLifecycleService->toPersistenceAttributes($lifecycle),
+                    confirmedByStaff: true,
                 );
                 // Validate and prepare receipt-owned cash before changing the remote expiry.
                 $wpExtension = $wpSync->extendClient($client->wp_post_id, (int) $validated['additional_days']);
@@ -1374,7 +1376,8 @@ class DealController extends Controller
                     $newDeal,
                     $client,
                     (string) $validated['payment_reference'],
-                    (int) $request->user()->id
+                    (int) $request->user()->id,
+                    confirmedByStaff: true,
                 );
                 $newDeal->update([
                     'payment_id' => $payment->id,

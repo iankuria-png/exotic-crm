@@ -12,35 +12,35 @@ class EwmsKpiPaymentEvidenceQuery
 
     public function __construct(private readonly EwmsEvidenceConnection $database) {}
 
-    public function recentForPlatforms(array $platformIds, string $from, string $to, int $limit): array
+    public function recentForPlatforms(array $platformIds, string $from, string $to, int $limit, bool $v2 = false): array
     {
-        return $this->database->connection()->transaction(function () use ($platformIds, $from, $to, $limit): array {
-            $query = $this->period($this->forPlatforms($platformIds), $from, $to);
+        return $this->database->connection()->transaction(function () use ($platformIds, $from, $to, $limit, $v2): array {
+            $query = $this->period($this->forPlatforms($platformIds, $v2), $from, $to);
             $this->assertResolvedCurrencies($query);
-            $rows = $this->records($query)->orderByDesc('recorded_at')->orderByDesc('payment_id')->limit($limit + 1)->get();
+            $rows = $this->records($query, $v2)->orderByDesc('recorded_at')->orderByDesc('payment_id')->limit($limit + 1)->get();
 
-            return ['data' => $rows->take($limit)->map(fn ($row) => $this->record($row))->all(), 'meta' => ['truncated' => $rows->count() > $limit]];
+            return ['data' => $rows->take($limit)->map(fn ($row) => $this->record($row, $v2))->all(), 'meta' => ['truncated' => $rows->count() > $limit]];
         });
     }
 
-    public function byPaymentIdsForPlatforms(array $platformIds, array $paymentIds): array
+    public function byPaymentIdsForPlatforms(array $platformIds, array $paymentIds, bool $v2 = false): array
     {
-        return $this->database->connection()->transaction(function () use ($platformIds, $paymentIds): array {
-            $query = $this->forPlatforms($platformIds)->whereIn('payment_id', $paymentIds);
+        return $this->database->connection()->transaction(function () use ($platformIds, $paymentIds, $v2): array {
+            $query = $this->forPlatforms($platformIds, $v2)->whereIn('payment_id', $paymentIds);
             $this->assertResolvedCurrencies($query);
-            $rows = $this->records($query)->orderBy('payment_id')->get();
-            $data = $rows->map(fn ($row) => $this->record($row))->all();
+            $rows = $this->records($query, $v2)->orderBy('payment_id')->get();
+            $data = $rows->map(fn ($row) => $this->record($row, $v2))->all();
 
             return ['data' => $data, 'meta' => ['truncated' => false, 'missing_payment_ids' => array_values(array_diff($paymentIds, array_column($data, 'payment_id')))]];
         });
     }
 
-    public function dailySummaryForPlatforms(array $platformIds, string $from, string $to): array
+    public function dailySummaryForPlatforms(array $platformIds, string $from, string $to, bool $v2 = false): array
     {
-        return $this->database->connection()->transaction(function () use ($platformIds, $from, $to): array {
-            $query = $this->period($this->forPlatforms($platformIds), $from, $to);
+        return $this->database->connection()->transaction(function () use ($platformIds, $from, $to, $v2): array {
+            $query = $this->period($this->forPlatforms($platformIds, $v2), $from, $to);
             $this->assertResolvedCurrencies($query);
-            $rows = $query->select(['platform_id', 'currency'])
+            $query->select(['platform_id', 'currency'])
                 ->selectRaw('DATE(recorded_at) AS recorded_on, COUNT(*) AS candidate_count')
                 ->selectRaw('CAST(SUM(amount) AS CHAR) AS candidate_amount')
                 ->selectRaw('SUM(CASE WHEN is_reportable_success = 1 THEN 1 ELSE 0 END) AS reportable_count')
@@ -48,9 +48,12 @@ class EwmsKpiPaymentEvidenceQuery
                 ->selectRaw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed_count")
                 ->selectRaw("CAST(SUM(CASE WHEN status = 'failed' THEN amount ELSE 0 END) AS CHAR) AS failed_amount")
                 ->groupBy('platform_id', 'currency')->groupByRaw('DATE(recorded_at)')
-                ->orderBy('platform_id')->orderBy('recorded_on')->orderBy('currency')->get();
-            $data = $rows->map(function ($row): array {
-                return [
+                ->orderBy('platform_id')->orderBy('recorded_on')->orderBy('currency');
+            if ($v2) {
+                $query->addSelect('confirmed_by_crm_user_id')->groupBy('confirmed_by_crm_user_id')->orderBy('confirmed_by_crm_user_id');
+            }
+            $data = $query->get()->map(function ($row) use ($v2): array {
+                $totals = [
                     'platform_id' => (int) $row->platform_id,
                     'recorded_on' => $row->recorded_on,
                     'currency' => $row->currency,
@@ -61,17 +64,34 @@ class EwmsKpiPaymentEvidenceQuery
                     'failed_count' => (int) $row->failed_count,
                     'failed_amount' => $this->decimal($row->failed_amount),
                 ];
+
+                if ($v2) {
+                    $totals['confirmed_by_crm_user_id'] = $row->confirmed_by_crm_user_id === null ? null : (int) $row->confirmed_by_crm_user_id;
+                }
+
+                return $totals;
             })->all();
 
             return ['data' => $data, 'meta' => ['complete' => true]];
         });
     }
 
-    private function forPlatforms(array $platformIds): Builder
+    private function forPlatforms(array $platformIds, bool $v2): Builder
     {
-        // All financial reads are against the contracted projection, never a
-        // model relationship or a new join that could expose customer fields.
-        return $this->database->connection()->table('ewms_kpi_payment_evidence')->whereIn('platform_id', $platformIds);
+        $connection = $this->database->connection();
+        if (! $v2) {
+            return $connection->table('ewms_kpi_payment_evidence')->whereIn('platform_id', $platformIds);
+        }
+
+        $evidence = $connection->table('ewms_kpi_payment_evidence as evidence')
+            ->leftJoin(PaymentConfirmationEvidence::TABLE.' as confirmation', function ($join): void {
+                $join->on('confirmation.payment_id', '=', 'evidence.payment_id')
+                    ->on('confirmation.platform_id', '=', 'evidence.platform_id');
+            })
+            ->whereIn('evidence.platform_id', $platformIds)
+            ->select('evidence.*', 'confirmation.crm_user_id as confirmed_by_crm_user_id');
+
+        return $connection->query()->fromSub($evidence, 'attributed_evidence');
     }
 
     private function period(Builder $query, string $from, string $to): Builder
@@ -87,22 +107,41 @@ class EwmsKpiPaymentEvidenceQuery
         }
     }
 
-    private function records(Builder $query): Builder
+    private function records(Builder $query, bool $v2): Builder
     {
-        return $query->select(array_values(array_diff(self::COLUMNS, ['amount'])))->selectRaw('CAST(amount AS CHAR) AS amount');
+        $columns = $v2 ? ['payment_id', 'platform_id', 'recorded_at', 'currency', 'transaction_reference', 'status', 'is_reportable_success', 'confirmed_by_crm_user_id']
+            : array_values(array_diff(self::COLUMNS, ['amount']));
+
+        return $query->select($columns)->selectRaw('CAST(amount AS CHAR) AS amount');
     }
 
-    private function record(object $row): array
+    private function record(object $row, bool $v2): array
     {
         if ($row->recorded_at === null) {
             throw new RuntimeException('An evidence timestamp is unresolved.');
+        }
+
+        $recordedAt = CarbonImmutable::parse($row->recorded_at, 'UTC');
+        if ($v2) {
+            return [
+                'payment_id' => (int) $row->payment_id,
+                'platform_id' => (int) $row->platform_id,
+                'recorded_at' => $recordedAt->toIso8601ZuluString(),
+                'recorded_on' => $recordedAt->toDateString(),
+                'currency' => $row->currency,
+                'candidate_amount' => $this->decimal($row->amount),
+                'reportable_success' => (bool) $row->is_reportable_success,
+                'payment_status' => $row->status,
+                'reference' => $row->transaction_reference,
+                'confirmed_by_crm_user_id' => $row->confirmed_by_crm_user_id === null ? null : (int) $row->confirmed_by_crm_user_id,
+            ];
         }
 
         return [
             'payment_id' => (int) $row->payment_id,
             'crm_user_id' => $row->crm_user_id === null ? null : (int) $row->crm_user_id,
             'platform_id' => (int) $row->platform_id,
-            'recorded_at' => CarbonImmutable::parse($row->recorded_at, 'UTC')->toIso8601ZuluString(),
+            'recorded_at' => $recordedAt->toIso8601ZuluString(),
             'amount' => $this->decimal($row->amount),
             'currency' => $row->currency,
             'transaction_reference' => $row->transaction_reference,

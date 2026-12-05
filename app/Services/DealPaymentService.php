@@ -289,7 +289,8 @@ class DealPaymentService
         Client $client,
         string $paymentReference,
         int $actorId,
-        array $overrides = []
+        array $overrides = [],
+        bool $confirmedByStaff = false,
     ): Payment
     {
         $reference = trim($paymentReference);
@@ -315,7 +316,7 @@ class DealPaymentService
                 'deal_id' => (int) $deal->id,
             ];
 
-        return Payment::create([
+        $attributes = [
             'platform_id' => (int) $deal->platform_id,
             'product_id' => $deal->product_id,
             'manual_payment_bundle_id' => $overrides['manual_payment_bundle_id'] ?? null,
@@ -339,7 +340,19 @@ class DealPaymentService
             'confirmed_by' => array_key_exists('confirmed_by', $overrides) ? $overrides['confirmed_by'] : ($actorId > 0 ? $actorId : null),
             'confirmed_at' => $overrides['confirmed_at'] ?? now(),
             'reconciliation_state' => $overrides['reconciliation_state'] ?? 'open',
-        ]);
+        ];
+
+        if (! $confirmedByStaff) {
+            return Payment::create($attributes);
+        }
+
+        return (new Payment)->getConnection()->transaction(function () use ($attributes, $actorId): Payment {
+            $payment = Payment::create($attributes);
+            $evidence = app(\App\Services\Ewms\PaymentConfirmationEvidence::class);
+            $evidence->record($payment, $actorId, $evidence::STAFF_MANUAL_PAYMENT);
+
+            return $payment;
+        });
     }
 
     public function initiateSubscriptionPushForDeal(

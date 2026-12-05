@@ -56,6 +56,12 @@ class CollectionSalesWorkflowTest extends CollectionWorkflowTestCase
         $service->resume($item->id);
         $this->assertSame(1, $this->posts);
         $this->assertSame(1, DB::table('payments')->count());
+        $this->assertDatabaseHas('payment_confirmation_evidence', [
+            'payment_id' => $item->payment_id,
+            'crm_user_id' => $actor->id,
+            'source' => 'staff_collection_sale',
+        ]);
+        $this->assertDatabaseCount('payment_confirmation_evidence', 1);
         $this->assertSame($prepared['session']['id'], $service->prepare($receipt, $actor, $input)['session']['id']);
     }
 

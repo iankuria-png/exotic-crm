@@ -85,6 +85,15 @@ class ManualPaymentBundleCommitTest extends TestCase
         $firstDeal = Deal::query()->where('payment_reference', 'COMMIT001-1')->firstOrFail();
         $secondDeal = Deal::query()->where('payment_reference', 'COMMIT001-2')->firstOrFail();
 
+        foreach ([$firstDeal, $secondDeal] as $deal) {
+            $this->assertDatabaseHas('payment_confirmation_evidence', [
+                'payment_id' => $deal->payment_id,
+                'platform_id' => $platform->id,
+                'crm_user_id' => $admin->id,
+                'source' => 'staff_bundle_commit',
+            ]);
+        }
+
         $this->assertSame('active', $firstDeal->status);
         $this->assertSame('manual_payment_bundle', $firstDeal->origin);
         $this->assertGreaterThan(20, strlen((string) $firstDeal->origin));

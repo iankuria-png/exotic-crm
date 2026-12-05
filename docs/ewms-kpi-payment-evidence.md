@@ -2,6 +2,29 @@
 
 Implementation: 24 November 2026, approved narrow CS scope. These are server-to-server read endpoints. CRM supplies facts; EWMS owns effective-dated platform assignments, ambiguity holds and HOD/CEO verification. A successful payment never automatically approves an employee KPI.
 
+## V2 confirmation-user attribution
+
+V2 adds two routes under the same token, platform allow-list, currency rules, period limits and combined 30-request-per-minute token budget as v1.
+
+| Read | V2 route |
+| --- | --- |
+| Recent records or reviewed-payment ID refresh | `POST /api/internal/ewms/kpi/v2/payment-evidence` |
+| Complete daily totals | `POST /api/internal/ewms/kpi/v2/payment-evidence/summary` |
+
+Records contain `payment_id`, `platform_id`, `recorded_at`, `recorded_on`, `currency`, `candidate_amount`, `reportable_success`, `payment_status`, `reference` and `confirmed_by_crm_user_id`. A positive ID identifies the first qualifying staff confirmation recorded by CRM. Null indicates that CRM lacks safely attributable evidence. Historical payments without a durable confirmation and automatic payments can both be null. The payload supplies no CRM names or legacy owner ID. Amounts are decimal strings and `reportable_success` is boolean.
+
+The UTC reporting clock remains `completed_at_or_created_at`. `recorded_on` is the UTC date of `recorded_at`. Complete summaries group by that day, platform, confirmation actor and native currency. Null actors have their own groups and contribute to every applicable total. Records use `returned_count`, `truncated` and `missing_payment_ids`. Both endpoints identify `cs-payment-evidence-v2` and the `payment_confirmed_by_user_id` attribution basis in metadata. EWMS uses the complete summary for totals and the records endpoint to inspect or refresh individual payments.
+
+CRM Payment Diagnostics shows the confirmed actor and event time separately from subscription activation. A historical entry may be visible to CRM staff even when v2 has no immutable confirmation to share. Successful v2 reads use `audit_log` with the version and attribution basis. Application-level HTTP refusals are recorded in `ewms_v2_denied_reads` with only the contract, path, HTTP status, correlation ID and UTC timestamp. Upstream responses intercepted before Laravel are outside that audit.
+
+### V2 pilot preparation
+
+1. Deploy the scoped CRM source and matching frontend build under the normal approved release procedure. Keep `EWMS_KPI_V2_ENABLED=false` while preparing the pilot.
+2. Apply only `database/migrations/2026_12_05_150000_create_ewms_confirmation_evidence.php` in the approved migration window and verify the two new tables. CRM can capture new evidence once the table exists, with the v2 read flag off. V1 and its database view use their existing configuration.
+3. After an explicit pilot decision, enable `EWMS_KPI_V2_ENABLED=true` and refresh cached configuration and routes. Use the existing platform allow-list. Configure both EWMS URLs to the same contract version and keep scheduled use off through acceptance.
+4. Manually reconcile a primary-agent confirmation, an after-hours agent on the same market, and a failed or actorless record. Compare source and response IDs, UTC reporting date, currency, amount, reportable status, summary group and the CRM audit. In EWMS, verify unmapped users and market mismatches go to HOD review.
+5. For rollback, disable v2 and restore the v1 EWMS URLs if the connector was switched. Preserve collected evidence. Migration down refuses to drop populated tables.
+
 ## Disabled by default
 
 CRM configuration:

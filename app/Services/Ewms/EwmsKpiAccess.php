@@ -2,6 +2,8 @@
 
 namespace App\Services\Ewms;
 
+use Illuminate\Http\Request;
+
 final class EwmsKpiAccess
 {
     public const ABILITY = 'ewms-kpi:evidence.read';
@@ -13,6 +15,19 @@ final class EwmsKpiAccess
     public const SUMMARY_PATH = self::RECORDS_PATH.'/summary';
 
     public const CONTRACT = 'cs-payment-evidence-v1';
+
+    public const V2_RECORDS_PATH = 'api/internal/ewms/kpi/v2/payment-evidence';
+
+    public const V2_SUMMARY_PATH = self::V2_RECORDS_PATH.'/summary';
+
+    public const V2_CONTRACT = 'cs-payment-evidence-v2';
+
+    public const V2_ATTRIBUTION_BASIS = 'payment_confirmed_by_user_id';
+
+    public static function isV2Request(Request $request): bool
+    {
+        return $request->isMethod('POST') && in_array($request->path(), [self::V2_RECORDS_PATH, self::V2_SUMMARY_PATH], true);
+    }
 
     public static function allowedPlatformIds(): array
     {

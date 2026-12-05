@@ -12,7 +12,7 @@ class RejectEwmsTokenOutsideEndpoint
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('POST') && in_array($request->path(), [EwmsKpiAccess::RECORDS_PATH, EwmsKpiAccess::SUMMARY_PATH], true)) {
+        if (EwmsKpiAccess::isV2Request($request) || ($request->isMethod('POST') && in_array($request->path(), [EwmsKpiAccess::RECORDS_PATH, EwmsKpiAccess::SUMMARY_PATH], true))) {
             return $next($request);
         }
         if ($bearer = $request->bearerToken()) {

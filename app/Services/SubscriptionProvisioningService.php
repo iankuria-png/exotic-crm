@@ -111,7 +111,7 @@ class SubscriptionProvisioningService
     }
 
     /** Local bookkeeping only. The receipt worker has already verified the persisted WP operation. */
-    public function recordVerifiedManualSaleItem(\App\Models\Collections\CollectionSalesItem $item): void
+    public function recordVerifiedManualSaleItem(\App\Models\Collections\CollectionSalesItem $item, bool $captureConfirmation = false): void
     {
         $p = $item->purchase;
         $result = $item->operation_result;
@@ -135,6 +135,10 @@ class SubscriptionProvisioningService
         $payment->update(['status' => 'completed', 'start_date' => $start, 'end_date' => $end,
             'completed_at' => $payment->completed_at ?? now(), 'confirmed_by' => $actor, 'confirmed_at' => now(),
             'match_confidence' => 'manual', 'reconciliation_state' => 'resolved']);
+        if ($captureConfirmation) {
+            $evidence = app(\App\Services\Ewms\PaymentConfirmationEvidence::class);
+            $evidence->record($payment, (int) $actor, $evidence::STAFF_COLLECTION_SALE);
+        }
         $this->cacheVerifiedCollectionSnapshot($item->client_id, $snapshot);
         app(SubscriptionActivationAuditService::class)->record($deal, $payment, $actor, 'manual', 'crm_receipt_manual_sale');
         $item->update(['state' => 'confirmed', 'verified_at' => now()]);

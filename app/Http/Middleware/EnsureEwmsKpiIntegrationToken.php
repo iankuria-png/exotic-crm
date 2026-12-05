@@ -27,6 +27,9 @@ class EnsureEwmsKpiIntegrationToken
         if (! config('ewms.enabled', false)) {
             return response()->json(['message' => 'EWMS payment evidence is disabled.', 'code' => 'ewms_disabled'], 503);
         }
+        if (EwmsKpiAccess::isV2Request($request) && ! config('ewms.v2_enabled', false)) {
+            return response()->json(['message' => 'EWMS v2 payment evidence is disabled.', 'code' => 'ewms_v2_disabled'], 503);
+        }
         // Enforce this after identity checks. Route throttle middleware may be
         // reordered ahead of custom middleware by Laravel's priority sorter.
         $key = 'ewms-kpi:token:'.$token->getKey();

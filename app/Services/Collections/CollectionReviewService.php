@@ -33,6 +33,8 @@ class CollectionReviewService
             $allocation->update(['state' => 'reviewed']);
             $payment = $allocation->payment;
             $payment->update(['reconciliation_state' => 'resolved', 'confirmed_by' => $actor->id, 'confirmed_at' => now()]);
+            $evidence = app(\App\Services\Ewms\PaymentConfirmationEvidence::class);
+            $evidence->record($payment, $actor->id, $evidence::STAFF_COLLECTION_REVIEW);
             if ($payment->manualSubmission) {
                 app(ManualPaymentSubmissionService::class)->markSubmissionReview($payment->manualSubmission, 'approved', $actor->id);
             }
